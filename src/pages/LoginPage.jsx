@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Eye, EyeOff, Lock, User, LogIn } from 'lucide-react'; 
+import { Eye, EyeOff, Lock, User, LogIn } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function Login() {
   const [nim, setNim] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false); 
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isBooting, setIsBooting] = useState(false);
   const [studentName, setStudentName] = useState('');
@@ -15,30 +15,30 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
 
-    const { data: student, error } = await supabase
-      .from('students')
-      .select('*')
-      .eq('nim', nim.trim())
-      .eq('password', password.trim())
-      .single();
+    const { data: student, error } = await supabase.rpc('login_with_nim', {
+      p_nim: nim.trim(),
+      p_password: password.trim(),
+    });
 
     if (error || !student) {
       toast.error('Kombinasi NIM dan Password salah!', {
-        id: 'login-error', 
+        id: 'login-error',
       });
       setLoading(false);
       return;
     }
 
+    const { password: _removedPassword, ...safeStudent } = student;
+
     localStorage.setItem('manual_auth_user', JSON.stringify({
-      ...student,
+      ...safeStudent,
       authenticated_at: new Date().toISOString(),
     }));
 
-    setStudentName(student.nama || student.nim || 'Guest');
-    
-    toast.success(`Selamat datang, ${student.nama || student.nim || 'Guest'}!`);
-    
+    setStudentName(safeStudent.nama || safeStudent.nim || 'Guest');
+
+    toast.success(`Selamat datang, ${safeStudent.nama || safeStudent.nim || 'Guest'}!`);
+
     setIsBooting(true);
 
     setTimeout(() => {
@@ -60,18 +60,20 @@ export default function Login() {
       <div className="min-h-screen flex items-center justify-center bg-purple-900 p-4 font-sans relative bg-blueprint">
         <div className="bg-white border-8 border-black p-8 max-w-md w-full shadow-[16px_16px_0px_0px_rgba(0,0,0,1)] relative z-10">
           <h1 className="text-4xl font-black uppercase mb-6 italic underline flex items-center gap-2">
-            <LogIn size={32} strokeWidth={3} />  AUTH_GATE
+            <LogIn size={32} strokeWidth={3} /> AUTH_GATE
           </h1>
-          
+
           <form onSubmit={handleManualLogin} className="space-y-4">
             <div>
               <label className="flex items-center gap-1 font-black text-xs uppercase mb-1">
                 <User size={14} /> NIM
               </label>
-              <input 
-                type="text" required 
+              <input
+                type="text"
+                required
                 className="w-full border-4 border-black p-3 font-bold outline-none focus:bg-purple-100"
-                value={nim} onChange={(e) => setNim(e.target.value)}
+                value={nim}
+                onChange={(e) => setNim(e.target.value)}
               />
             </div>
             <div>
@@ -79,11 +81,12 @@ export default function Login() {
                 <Lock size={14} /> Password
               </label>
               <div className="relative">
-                <input 
-                  type={showPassword ? "text" : "password"} 
-                  required 
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
                   className="w-full border-4 border-black p-3 font-bold outline-none focus:bg-purple-100 pr-12"
-                  value={password} onChange={(e) => setPassword(e.target.value)}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
                 <button
                   type="button"
@@ -94,7 +97,7 @@ export default function Login() {
                 </button>
               </div>
             </div>
-            <button 
+            <button
               disabled={loading}
               className="w-full bg-black text-white p-4 font-black uppercase hover:bg-green-500 hover:text-black transition-all shadow-[4px_4px_0px_0px_rgba(100,100,100,1)] active:translate-x-1 active:translate-y-1 active:shadow-none border-4 border-black"
             >
@@ -107,7 +110,7 @@ export default function Login() {
             <div className="relative flex justify-center text-xs uppercase"><span className="bg-white px-2 font-black italic">OR_OAUTH</span></div>
           </div>
 
-          <button 
+          <button
             onClick={handleGoogleLogin}
             className="w-full border-4 border-black p-3 font-black uppercase flex items-center justify-center gap-2 hover:bg-yellow-400 transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:shadow-none"
           >
