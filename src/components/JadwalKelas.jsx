@@ -991,7 +991,6 @@ export default function JadwalKelas({ userRole }) {
         </div>
       </div>
 
-      {/* MANAJEMEN DOSEN KHUSUS ADMIN DI BAWAH JADWAL KELAS */}
       {isAdmin && (
         <ManajemenDosen userRole={userRole} onLecturersUpdated={fetchLecturers} />
       )}

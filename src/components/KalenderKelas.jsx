@@ -14,6 +14,7 @@ import {
   AlertCircle,
   AlertTriangle
 } from 'lucide-react';
+import { getStudentCurrentSemester, getSemesterLabel } from '../utilts/semesterHelper';
 
 const daysOfWeek = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const monthNames = [
@@ -21,15 +22,7 @@ const monthNames = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
-function getCurrentSemester(startYear = 2025) {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-  const yearDiff = currentYear - startYear;
-  return currentMonth >= 8 ? (yearDiff * 2 + 1) : (yearDiff * 2);
-}
-
-export default function KalenderKelas({ studentId }) {
+export default function KalenderKelas({ studentId, student = null }) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [schedules, setSchedules] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -44,7 +37,7 @@ export default function KalenderKelas({ studentId }) {
 const fetchCalendarData = async () => {
     setLoading(true);
     try {
-      const activeSemester = getCurrentSemester(2025);
+      const activeSemester = getStudentCurrentSemester(student);
 
       // 1. Fetch Jadwal Kuliah Mingguan sesuai semester aktif
       const { data: scheduleData, error: schedErr } = await supabase
@@ -124,11 +117,11 @@ const fetchCalendarData = async () => {
         setTasks([...formattedActiveTasks, ...formattedHistoryTasks]);
       }
     } catch (err) {
-      console.error('Failed to load calendar data:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+          console.error('Failed to load calendar data:', err);
+        } finally {
+          setLoading(false);
+        }
+      };
 
   // Helper tanggal
   const year = currentDate.getFullYear();
@@ -360,8 +353,9 @@ const getItemsForDate = (dayNumber) => {
         </div>
 
         {/* FOOTER */}
-        <div className="bg-black text-white p-3 border-t-4 border-black flex justify-between items-center text-xs font-black uppercase">
+       <div className="bg-black text-white p-3 border-t-4 border-black flex justify-between items-center text-xs font-black uppercase">
           <span>BULAN: {monthNames[month]} {year}</span>
+          <span className="text-green-400">{getSemesterLabel(student)}</span>
         </div>
 
       </div>
@@ -525,6 +519,10 @@ const getItemsForDate = (dayNumber) => {
                 TUTUP
               </button>
             </div>
+            <div className="bg-black text-white p-3 border-t-4 border-black flex justify-between items-center text-xs font-black uppercase">
+          <span>BULAN: {monthNames[month]} {year}</span>
+          <span className="text-green-400">{getSemesterLabel(student)}</span>
+        </div>
 
           </div>
         </div>
