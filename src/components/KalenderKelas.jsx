@@ -21,6 +21,14 @@ const monthNames = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
+function getCurrentSemester(startYear = 2025) {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const yearDiff = currentYear - startYear;
+  return currentMonth >= 8 ? (yearDiff * 2 + 1) : (yearDiff * 2);
+}
+
 export default function KalenderKelas({ studentId }) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [schedules, setSchedules] = useState([]);
@@ -32,13 +40,17 @@ export default function KalenderKelas({ studentId }) {
     fetchCalendarData();
   }, [studentId, currentDate.getMonth(), currentDate.getFullYear()]);
 
-  const fetchCalendarData = async () => {
+  
+const fetchCalendarData = async () => {
     setLoading(true);
     try {
-      // 1. Fetch Jadwal Kuliah Mingguan
+      const activeSemester = getCurrentSemester(2025);
+
+      // 1. Fetch Jadwal Kuliah Mingguan sesuai semester aktif
       const { data: scheduleData, error: schedErr } = await supabase
         .from('jadwal_kuliah')
         .select('*')
+        .eq('semester', activeSemester)
         .order('jam_mulai', { ascending: true });
 
       if (schedErr) console.error('Error fetching schedules:', schedErr);
@@ -129,17 +141,18 @@ export default function KalenderKelas({ studentId }) {
   const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
   const goToToday = () => setCurrentDate(new Date());
 
-  // Memunculkan data jadwal & tugas untuk tanggal tertentu
-  const getItemsForDate = (dayNumber) => {
+const getItemsForDate = (dayNumber) => {
     const targetDate = new Date(year, month, dayNumber);
     const dayName = daysOfWeek[targetDate.getDay()];
+    const dateString = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
 
-    // Match Jadwal Kuliah berdasarkan Hari (Senin-Minggu)
-    const daySchedules = schedules.filter(
-      (s) => s.hari?.toLowerCase() === dayName.toLowerCase()
-    );
+    const daySchedules = schedules.filter((s) => {
+      if (s.tipe_jadwal === 'UTS' || s.tipe_jadwal === 'UAS') {
+        return s.tanggal_ujian === dateString;
+      }
+      return s.hari?.toLowerCase() === dayName.toLowerCase();
+    });
 
-    // Match Tugas berdasarkan Tanggal Deadline (YYYY-MM-DD)
     const dayTasks = tasks.filter((t) => {
       if (!t.deadline) return false;
       const taskDate = new Date(t.deadline);
