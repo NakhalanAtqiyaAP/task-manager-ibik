@@ -11,7 +11,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 
-export default function ManajemenDosen({ userRole }) {
+export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
   const [lecturers, setLecturers] = useState([]);
   const [mataKuliahList, setMataKuliahList] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -27,9 +27,11 @@ export default function ManajemenDosen({ userRole }) {
   });
 
   useEffect(() => {
-    fetchLecturers();
-    fetchAllMataKuliah();
-  }, []);
+    if (userRole === 'admin') {
+      fetchLecturers();
+      fetchAllMataKuliah();
+    }
+  }, [userRole]);
 
   async function fetchLecturers() {
     setLoading(true);
@@ -92,7 +94,8 @@ export default function ManajemenDosen({ userRole }) {
     }
 
     resetForm();
-    fetchLecturers();
+    await fetchLecturers();
+    onLecturersUpdated?.();
   }
 
   const handleEdit = (lec) => {
@@ -125,7 +128,7 @@ export default function ManajemenDosen({ userRole }) {
   if (userRole !== 'admin') return null;
 
   return (
-    <div className="px-3 sm:px-6 pb-16 mt-6">
+    <div className="px-3 sm:px-6 pb-24 mt-6">
       <div className="border-4 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
         <div className="bg-black text-white p-4 md:p-6 font-black uppercase flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <span className="text-xl md:text-2xl tracking-tight flex items-center gap-2.5">
@@ -254,7 +257,10 @@ export default function ManajemenDosen({ userRole }) {
                     onClick={async () => {
                       if (confirm(`Hapus data dosen ${lec.nama}?`)) {
                         const { error } = await supabase.from('lecturers').delete().eq('id', lec.id);
-                        if (!error) fetchLecturers();
+                        if (!error) {
+                          await fetchLecturers();
+                          onLecturersUpdated?.();
+                        }
                       }
                     }}
                     className="bg-red-500 hover:bg-red-600 p-2 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"

@@ -162,10 +162,11 @@ export default function JadwalKelas({ userRole }) {
     }
   };
 
-  async function handleSubmit(e) {
+async function handleSubmit(e) {
     e.preventDefault();
     const payload = {
       ...formData,
+      tanggal_ujian: formData.tipe_jadwal !== 'Reguler' && formData.tanggal_ujian ? formData.tanggal_ujian : null,
       hari_asal: formData.status === 'Pindah Jadwal' ? formData.hari_asal : null,
       meeting_link: formData.status === 'Online' ? (formData.meeting_link?.trim() || null) : null
     };
@@ -435,13 +436,13 @@ export default function JadwalKelas({ userRole }) {
                   {viewMode !== 'Reguler' ? (
                     <div className="sm:col-span-2">
                       <label className="block text-[10px] font-black uppercase mb-1">Tanggal Ujian:</label>
-                      <input
-                        type="date"
-                        className={`${inputStyles} cursor-pointer`}
-                        value={formData.tanggal_ujian}
-                        onChange={(e) => handleDateChange(e.target.value)}
-                        required
-                      />
+                   <input
+                    type="date"
+                    className={`${inputStyles} cursor-pointer`}
+                    value={formData.tanggal_ujian || ''}
+                    onChange={(e) => handleDateChange(e.target.value)}
+                    required
+                  />
                     </div>
                   ) : (
                     <div>
