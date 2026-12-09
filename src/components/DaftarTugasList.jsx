@@ -114,7 +114,7 @@ export default function DaftarTugasList({ studentId, student = null }) {
           <div className="bg-black text-white p-5 font-black uppercase text-lg flex flex-col gap-5 relative z-20">
             <div className="flex justify-between items-center">
               <span>Riwayat Tugas Saya</span>
-              <span className="text-xs bg-green-400 text-black px-2 py-1">Personal Access</span>
+              {/* <span className="text-xs bg-green-400 text-black px-2 py-1">Personal Access</span> */}
             </div>
 
             {/* FILTER */}
