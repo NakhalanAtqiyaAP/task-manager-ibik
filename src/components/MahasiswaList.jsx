@@ -25,7 +25,6 @@ export default function StudentList() {
     setStudents(data || []);
   }
 
-  // FUNGSI DELETE
   const handleDelete = async (id, nama) => {
     if (isGuest) {
       warnGuestReadOnly();
@@ -47,14 +46,12 @@ export default function StudentList() {
     }
   };
 
-  // FUNGSI OPEN MODAL EDIT
   const openEditModal = (student) => {
     setSelectedStudent(student);
     setEditFormData({ ...student });
     setIsEditModalOpen(true);
   };
 
-  // FUNGSI SAVE EDIT
   const handleUpdate = async (e) => {
     e.preventDefault();
     if (isGuest) {
@@ -88,7 +85,7 @@ export default function StudentList() {
   return (
     <div className="border-4 border-black bg-white shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
       <div className="bg-black text-white p-4 font-black uppercase text-lg flex justify-between items-center">
-        <span>// DAFTAR_MAHASISWA</span>
+        <span>DAFTAR MAHASISWA</span>
         <span className="text-xs bg-purple-600 px-2 py-1 border-2 border-white">{students.length} TOTAL</span>
       </div>
 

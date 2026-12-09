@@ -118,7 +118,7 @@ export default function MataKuliahList() {
   return (
     <div className="border-4 border-black bg-white shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
       <div className="bg-black text-white p-4 font-black uppercase text-lg flex justify-between items-center">
-        <span>KURIKULUM_DATA</span>
+        <span>KURIKULUM DATA</span>
         {loading && <div className="w-4 h-4 border-2 border-white border-t-transparent animate-spin"></div>}
       </div>
 
