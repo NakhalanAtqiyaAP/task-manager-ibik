@@ -247,11 +247,11 @@ export default function App() {
         />
 
         <main className="w-full min-w-0 max-w-7xl mx-auto pt-4 sm:pt-8 px-3 sm:px-6 lg:px-8 transition-all duration-300 min-h-screen">
-          {isGuest && (
+          {/* {isGuest && (
             <div className="mb-6 border-4 border-black bg-yellow-300 px-4 py-3 text-center font-black uppercase shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
               Mode Guest — Read-Only / Lihat Saja
             </div>
-          )}
+          )} */}
           {activeView === 'Dashboard' ? (
             <>
               <Hero taskCount={activeTasksCount} loading={loading} user={currentUser} />
