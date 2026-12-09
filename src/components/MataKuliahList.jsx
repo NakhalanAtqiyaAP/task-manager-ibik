@@ -6,6 +6,7 @@ import { Edit3, Trash2, X, Save, BookOpen, Layers } from 'lucide-react';
 
 export default function MataKuliahList() {
   const [courses, setCourses] = useState([]);
+  const [lecturers, setLecturers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState(null);
@@ -17,13 +18,36 @@ export default function MataKuliahList() {
 
   async function fetchCourses() {
     setLoading(true);
-    const { data } = await supabase
-      .from('courses')
-      .select(`id, semester, matkul_id, mata_kuliah:matkul_id ( kode_matkul, nama_matkul, sks )`)
-      .order('semester', { ascending: true });
-    if (data) setCourses(data);
+    const [coursesRes, lecturersRes] = await Promise.all([
+      supabase
+        .from('courses')
+        .select(`id, semester, matkul_id, mata_kuliah:matkul_id ( kode_matkul, nama_matkul, sks )`)
+        .order('semester', { ascending: true }),
+      supabase
+        .from('lecturers')
+        .select('id, nama, mata_kuliah, status')
+        .neq('status', 'tidak_aktif')
+    ]);
+
+    if (coursesRes.data) setCourses(coursesRes.data);
+    if (lecturersRes.data) setLecturers(lecturersRes.data);
     setLoading(false);
   }
+
+  const getLecturerNames = (courseName) => {
+    if (!courseName) return '';
+    const target = courseName.toLowerCase().trim();
+    return lecturers
+      .filter((lec) =>
+        (lec.mata_kuliah || '')
+          .split(',')
+          .map((item) => item.toLowerCase().trim())
+          .filter(Boolean)
+          .includes(target)
+      )
+      .map((lec) => lec.nama)
+      .join(', ');
+  };
 
   // FUNGSI DELETE
   const handleDelete = async (course) => {
@@ -56,7 +80,7 @@ export default function MataKuliahList() {
   // FUNGSI SAVE EDIT
   const handleUpdate = async (e) => {
     e.preventDefault();
-  
+
     const { error: masterError } = await supabase
       .from('mata_kuliah')
       .update({
@@ -97,32 +121,37 @@ export default function MataKuliahList() {
             <tr className="border-b-4 border-black bg-purple-600 text-white">
               <th className="p-4 border-r-4 border-black font-black uppercase w-24">Kode</th>
               <th className="p-4 border-r-4 border-black font-black uppercase">Mata Kuliah</th>
+              <th className="p-4 border-r-4 border-black font-black uppercase">Dosen</th>
               <th className="p-4 border-r-4 border-black font-black uppercase text-center">SKS</th>
               <th className="p-4 border-r-4 border-black text-center font-black uppercase">Semester</th>
               <th className="p-4 text-center font-black uppercase">Aksi</th>
             </tr>
           </thead>
           <tbody>
-            {courses.map((course) => (
-              <tr key={course.id} className="border-b-4 border-black hover:bg-green-50 transition-colors bg-white">
-                <td className="p-4 border-r-4 border-black font-mono font-bold uppercase">{course.mata_kuliah?.kode_matkul}</td>
-                <td className="p-4 border-r-4 border-black font-black uppercase">{course.mata_kuliah?.nama_matkul}</td>
-                <td className="p-4 border-r-4 border-black text-center">
-                  <span className="bg-black text-white px-2 py-0.5 text-[10px] font-black">{course.mata_kuliah?.sks}</span>
-                </td>
-                <td className="p-4 border-r-4 border-black text-center text-purple-600 font-black">S{course.semester}</td>
-                <td className="p-4">
-                  <div className="flex justify-center gap-2">
-                    <button onClick={() => openEditModal(course)} className="bg-green-400 border-2 border-black p-1.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none">
-                      <Edit3 size={14} strokeWidth={3} />
-                    </button>
-                    <button onClick={() => handleDelete(course)} className="bg-red-500 border-2 border-black p-1.5 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none">
-                      <Trash2 size={14} strokeWidth={3} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {courses.map((course) => {
+              const lecturerNames = getLecturerNames(course.mata_kuliah?.nama_matkul);
+              return (
+                <tr key={course.id} className="border-b-4 border-black hover:bg-green-50 transition-colors bg-white">
+                  <td className="p-4 border-r-4 border-black font-mono font-bold uppercase">{course.mata_kuliah?.kode_matkul}</td>
+                  <td className="p-4 border-r-4 border-black font-black uppercase">{course.mata_kuliah?.nama_matkul}</td>
+                  <td className="p-4 border-r-4 border-black font-bold text-gray-800">{lecturerNames || '—'}</td>
+                  <td className="p-4 border-r-4 border-black text-center">
+                    <span className="bg-black text-white px-2 py-0.5 text-[10px] font-black">{course.mata_kuliah?.sks}</span>
+                  </td>
+                  <td className="p-4 border-r-4 border-black text-center text-purple-600 font-black">S{course.semester}</td>
+                  <td className="p-4">
+                    <div className="flex justify-center gap-2">
+                      <button onClick={() => openEditModal(course)} className="bg-green-400 border-2 border-black p-1.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none">
+                        <Edit3 size={14} strokeWidth={3} />
+                      </button>
+                      <button onClick={() => handleDelete(course)} className="bg-red-500 border-2 border-black p-1.5 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none">
+                        <Trash2 size={14} strokeWidth={3} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
