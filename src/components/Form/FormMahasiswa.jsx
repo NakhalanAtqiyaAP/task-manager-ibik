@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import toast from 'react-hot-toast'; 
+import toast from 'react-hot-toast';
 import { useGuestMode, warnGuestReadOnly } from '../../lib/guestMode';
 
 export default function FormMahasiswa({ onComplete }) {
@@ -17,8 +17,14 @@ export default function FormMahasiswa({ onComplete }) {
 
     setIsSubmitting(true);
 
-    const { error } = await supabase.from('students').insert([formData]);
-    
+    const { error } = await supabase.rpc('create_student_with_password', {
+      p_nama: formData.nama,
+      p_nim: formData.nim,
+      p_phone_num: formData.phone_num,
+      p_email: formData.email,
+      p_password: formData.password,
+    });
+
     if (error) {
       toast.error(`ERROR: ${error.message}`, {
         position: "top-center",
@@ -39,26 +45,27 @@ export default function FormMahasiswa({ onComplete }) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="block font-black uppercase mb-1 text-sm text-gray-500">NAMA LENGKAP</label>
-        <input 
+        <input
           required
-          disabled={isSubmitting}
+          disabled={isSubmitting || isGuest}
+          value={formData.nama}
           className="w-full border-4 border-black p-3 font-bold focus:bg-green-100 outline-none disabled:bg-gray-100"
-          onChange={(e) => setFormData({...formData, nama: e.target.value})}
+          onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
         />
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block font-black uppercase mb-1 text-sm text-gray-500">NIM</label>
-          <input 
+          <input
             required
-            disabled={isSubmitting}
+            disabled={isSubmitting || isGuest}
             className="w-full border-4 border-black p-3 font-bold focus:bg-green-100 outline-none disabled:bg-gray-100"
             value={formData.nim}
             onChange={(e) => {
               const nim = e.target.value;
-              setFormData({ 
-                ...formData, 
-                nim, 
+              setFormData({
+                ...formData,
+                nim,
                 email: nim ? `${nim}@student.ibik.ac.id` : '',
                 password: nim || ''
               });
@@ -67,19 +74,19 @@ export default function FormMahasiswa({ onComplete }) {
         </div>
         <div>
           <label className="block font-black uppercase mb-1 text-sm text-gray-500">NO WHATSAPP</label>
-          <input 
+          <input
             required
-            disabled={isSubmitting}
+            disabled={isSubmitting || isGuest}
             placeholder="628..."
             className="w-full border-4 border-black p-3 font-bold focus:bg-green-100 outline-none disabled:bg-gray-100"
             value={formData.phone_num}
-            onChange={(e) => setFormData({...formData, phone_num: e.target.value})}
+            onChange={(e) => setFormData({ ...formData, phone_num: e.target.value })}
           />
         </div>
       </div>
       <div>
         <label className="block font-black uppercase mb-1 text-sm text-gray-500">EMAIL ADDRESS</label>
-        <input 
+        <input
           type="email"
           className="w-full border-4 border-black p-3 font-bold bg-gray-200 outline-none cursor-not-allowed text-gray-500"
           value={formData.email}
@@ -88,16 +95,16 @@ export default function FormMahasiswa({ onComplete }) {
       </div>
       <div>
         <label className="block font-black uppercase mb-1 text-sm text-gray-500">PASSWORD (DEFAULT=NIM)</label>
-        <input 
+        <input
           type="text"
           className="w-full border-4 border-black p-3 font-bold bg-gray-200 outline-none cursor-not-allowed text-gray-500"
           value={formData.password}
           readOnly
         />
       </div>
-      <button 
-        disabled={isSubmitting}
-        className={`w-full ${isSubmitting ? 'bg-gray-400' : 'bg-green-400'} border-4 border-black p-4 font-black uppercase text-xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-none hover:translate-x-1 hover:translate-y-1 transition-all`}
+      <button
+        disabled={isSubmitting || isGuest}
+        className={`w-full ${isSubmitting || isGuest ? 'bg-gray-400 cursor-not-allowed' : 'bg-green-400 hover:shadow-none hover:translate-x-1 hover:translate-y-1'} border-4 border-black p-4 font-black uppercase text-xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all`}
       >
         {isSubmitting ? 'SAVING...' : 'SIMPAN DATA'}
       </button>
