@@ -6,20 +6,17 @@ import {
   Trash2,
   Phone,
   Mail,
-  BookOpen,
   UserCheck,
   RefreshCw
 } from 'lucide-react';
 
 export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
   const [lecturers, setLecturers] = useState([]);
-  const [mataKuliahList, setMataKuliahList] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
   const [formData, setFormData] = useState({
     nama: '',
-    mata_kuliah: '',
     phone_num: '',
     email: '',
     role: 'dosen',
@@ -29,7 +26,6 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
   useEffect(() => {
     if (userRole === 'admin') {
       fetchLecturers();
-      fetchAllMataKuliah();
     }
   }, [userRole]);
 
@@ -37,22 +33,12 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
     setLoading(true);
     const { data, error } = await supabase
       .from('lecturers')
-      .select('*')
+      .select('id, nama, phone_num, email, role, status')
       .order('nama', { ascending: true });
 
     if (error) console.error('Error fetching lecturers:', error);
     setLecturers(data || []);
     setLoading(false);
-  }
-
-  async function fetchAllMataKuliah() {
-    const { data, error } = await supabase
-      .from('mata_kuliah')
-      .select('id, kode_matkul, nama_matkul')
-      .order('nama_matkul', { ascending: true });
-
-    if (error) console.error('Error fetching mata_kuliah:', error);
-    setMataKuliahList(data || []);
   }
 
   const normalizePhoneForDb = (rawPhone) => {
@@ -67,7 +53,6 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
     e.preventDefault();
     const payload = {
       nama: formData.nama.trim(),
-      mata_kuliah: formData.mata_kuliah.trim(),
       phone_num: normalizePhoneForDb(formData.phone_num),
       email: formData.email.trim().toLowerCase(),
       role: 'dosen',
@@ -102,7 +87,6 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
     setFormData({
       id: lec.id,
       nama: lec.nama,
-      mata_kuliah: lec.mata_kuliah,
       phone_num: lec.phone_num,
       email: lec.email,
       role: lec.role || 'dosen',
@@ -114,7 +98,6 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
   const resetForm = () => {
     setFormData({
       nama: '',
-      mata_kuliah: '',
       phone_num: '',
       email: '',
       role: 'dosen',
@@ -146,7 +129,7 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
         </div>
 
         <form onSubmit={handleSubmit} className="bg-gray-100 border-b-4 border-black p-4 md:p-6 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-[10px] font-black uppercase mb-1">Nama Dosen:</label>
               <input
@@ -157,24 +140,6 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
                 onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
                 required
               />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-black uppercase mb-1">Mata Kuliah Diampu:</label>
-              <input
-                type="text"
-                list="matkul-suggestions"
-                placeholder="Pilih atau ketik (pisah koma jika >1)"
-                className={inputStyles}
-                value={formData.mata_kuliah}
-                onChange={(e) => setFormData({ ...formData, mata_kuliah: e.target.value })}
-                required
-              />
-              <datalist id="matkul-suggestions">
-                {mataKuliahList.map((mk) => (
-                  <option key={mk.id} value={mk.nama_matkul} />
-                ))}
-              </datalist>
             </div>
 
             <div>
@@ -234,9 +199,6 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
                     <h4 className="font-black text-base uppercase text-black">{lec.nama}</h4>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-gray-700">
-                    <span className="flex items-center gap-1">
-                      <BookOpen size={14} className="text-black" /> {lec.mata_kuliah}
-                    </span>
                     <span className="flex items-center gap-1">
                       <Phone size={14} className="text-black" /> {lec.phone_num}
                     </span>
