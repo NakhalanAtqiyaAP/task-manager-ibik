@@ -6,8 +6,10 @@ import CreatePost from '../components/Form/FormGallery';
 import CommentModal from '../components/CommentModal';
 import ConfirmModal from '../components/Form/ConfirmModal';
 import MediaSlider from '../components/MediaSlider';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 
 export default function GalleryPage({ user }) {
+  const isGuest = useGuestMode();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPost, setSelectedPost] = useState(null);
@@ -41,6 +43,11 @@ export default function GalleryPage({ user }) {
   useEffect(() => { fetchPosts(); }, []);
 
   const handleLike = async (postId, hasLiked) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     if (hasLiked) {
       await supabase.from('post_likes').delete().eq('post_id', postId).eq('student_id', user.id);
     } else {
@@ -51,6 +58,11 @@ export default function GalleryPage({ user }) {
 
   // FUNGSI HAPUS 
   const handleConfirmDelete = async () => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     try {
       const { error } = await supabase.from('posts').delete().eq('id', postToDelete);
       if (error) throw error;
@@ -72,6 +84,11 @@ export default function GalleryPage({ user }) {
   };
 
   const saveEdit = async (postId) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     try {
       const { error } = await supabase
         .from('posts')
@@ -104,7 +121,7 @@ export default function GalleryPage({ user }) {
           </div>
         </div>
 
-        <CreatePost user={user} onPostCreated={fetchPosts} />
+        {!isGuest && <CreatePost user={user} onPostCreated={fetchPosts} />}
 
         <div className="grid grid-cols-1 gap-12">
           {posts.map((post) => {
@@ -129,7 +146,7 @@ export default function GalleryPage({ user }) {
                     </div>
                   </div>
 
-                  {isOwner && !isEditing && (
+                  {isOwner && !isGuest && !isEditing && (
                     <div className="flex items-center gap-2">
                       <button onClick={() => startEdit(post)} className="p-1.5 bg-green-400 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all"><Edit3 size={16} strokeWidth={3} /></button>
                       <button onClick={() => triggerDelete(post.id)} className="p-1.5 bg-red-500 text-white border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none transition-all"><Trash2 size={16} strokeWidth={3} /></button>
@@ -145,7 +162,7 @@ export default function GalleryPage({ user }) {
 
                 {/* Edit Form */}
                 <div className="p-6">
-                  {isEditing ? (
+                  {isEditing && !isGuest ? (
                     <div className="flex flex-col gap-3">
                       <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} className="w-full border-4 border-black p-3 font-bold focus:bg-yellow-50 min-h-[100px]" />
                       <div className="flex gap-2 justify-end">
@@ -160,10 +177,17 @@ export default function GalleryPage({ user }) {
 
                 {/* Actions Footer */}
                 <div className="p-4 border-t-4 border-black flex gap-6 bg-gray-50">
-                  <button onClick={() => handleLike(post.id, hasLiked)} className={`flex items-center gap-2 font-black ${hasLiked ? 'text-red-500' : 'text-black'}`}>
-                    <Heart fill={hasLiked ? 'currentColor' : 'none'} size={24} strokeWidth={3} />
-                    <span>{post.post_likes.length}</span>
-                  </button>
+                  {isGuest ? (
+                    <span className={`flex items-center gap-2 font-black ${hasLiked ? 'text-red-500' : 'text-black'}`}>
+                      <Heart fill={hasLiked ? 'currentColor' : 'none'} size={24} strokeWidth={3} />
+                      <span>{post.post_likes.length}</span>
+                    </span>
+                  ) : (
+                    <button onClick={() => handleLike(post.id, hasLiked)} className={`flex items-center gap-2 font-black ${hasLiked ? 'text-red-500' : 'text-black'}`}>
+                      <Heart fill={hasLiked ? 'currentColor' : 'none'} size={24} strokeWidth={3} />
+                      <span>{post.post_likes.length}</span>
+                    </button>
+                  )}
                   
                   <button onClick={() => setSelectedPost(post)} className="flex items-center gap-2 font-black hover:text-blue-600">
                     <MessageSquare size={24} strokeWidth={3} />

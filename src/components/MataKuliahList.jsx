@@ -3,8 +3,10 @@ import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { Edit3, Trash2, X, Save, BookOpen, Layers } from 'lucide-react';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 
 export default function MataKuliahList() {
+  const isGuest = useGuestMode();
   const [courses, setCourses] = useState([]);
   const [lecturers, setLecturers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,6 +52,11 @@ export default function MataKuliahList() {
 
   // FUNGSI DELETE
   const handleDelete = async (course) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     const confirmDelete = window.confirm(`Hapus ${course.mata_kuliah?.nama_matkul} dari daftar?`);
     if (!confirmDelete) return;
     const { error } = await supabase.from('courses').delete().eq('id', course.id);
@@ -79,6 +86,10 @@ export default function MataKuliahList() {
   // FUNGSI SAVE EDIT
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
 
     const { error: masterError } = await supabase
       .from('mata_kuliah')

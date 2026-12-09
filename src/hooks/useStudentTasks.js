@@ -6,7 +6,11 @@ export function useStudentTasks(currentUser, isAuthorized) {
   const [loading, setLoading] = useState(true);
 
   const fetchStudentTasks = async () => {
-    if (!currentUser?.id) return;
+    if (!currentUser?.id) {
+      setTasks([]);
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
     try {

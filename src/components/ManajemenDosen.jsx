@@ -9,8 +9,10 @@ import {
   UserCheck,
   RefreshCw
 } from 'lucide-react';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 
 export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
+  const isGuest = useGuestMode();
   const [lecturers, setLecturers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -51,6 +53,11 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     const payload = {
       nama: formData.nama.trim(),
       phone_num: normalizePhoneForDb(formData.phone_num),
@@ -217,6 +224,10 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
                   </button>
                   <button
                     onClick={async () => {
+                      if (isGuest) {
+                        warnGuestReadOnly();
+                        return;
+                      }
                       if (confirm(`Hapus data dosen ${lec.nama}?`)) {
                         const { error } = await supabase.from('lecturers').delete().eq('id', lec.id);
                         if (!error) {

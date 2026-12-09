@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import { getStudentCurrentSemester } from '../utilts/semesterHelper';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 import { 
   BookOpen, ChevronRight, ChevronDown, Video, FileText, 
   Download, Send, Settings, X, Save, MessageSquare, 
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 
 export default function CoursePage({ currentUser }) {
+  const isGuest = useGuestMode();
   const currentSemester = getStudentCurrentSemester(currentUser);
   const [activeSemester, setActiveSemester] = useState(currentSemester);
   const [courses, setCourses] = useState([]);
@@ -125,6 +127,11 @@ export default function CoursePage({ currentUser }) {
 
   // ── Comment with file upload ──
   const handleSendComment = async (e) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     e.preventDefault();
     if (!commentText && !commentMediaFile) return;
 
@@ -209,6 +216,11 @@ export default function CoursePage({ currentUser }) {
   };
 
   const uploadToStorage = async (file, path) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return null;
+    }
+
     if (!file) return null;
     const fileExt = file.name.split('.').pop();
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
@@ -220,6 +232,11 @@ export default function CoursePage({ currentUser }) {
   };
 
   const resolveSessionId = async () => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return null;
+    }
+
     if (!selectedCrudCourse) throw new Error('Pilih mata kuliah terlebih dahulu!');
     const trimmed = sessionNameInput.trim();
     if (!trimmed) throw new Error('Nama sesi pertemuan wajib diisi!');
@@ -242,6 +259,11 @@ export default function CoursePage({ currentUser }) {
   };
 
   const handleSaveContent = async () => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     if (!newContent.judul_materi) {
       toast.error('Judul materi wajib diisi!', {
         position: 'top-center',
@@ -304,6 +326,11 @@ export default function CoursePage({ currentUser }) {
   };
 
   const handleSaveEditContent = async () => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     if (!editContentForm.judul_materi) {
       toast.error('Judul materi wajib diisi!', { position: 'top-center', className: 'border-4 border-black rounded-none font-black bg-red-500 text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]' });
       return;
@@ -351,6 +378,11 @@ export default function CoursePage({ currentUser }) {
   };
 
   const handleSaveEditSession = async () => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     if (!editSessionName.trim()) {
       toast.error('Nama sesi wajib diisi!', { position: 'top-center', className: 'border-4 border-black rounded-none font-black bg-red-500 text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]' });
       return;
@@ -379,6 +411,11 @@ export default function CoursePage({ currentUser }) {
   };
 
   const handleConfirmDelete = async () => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     if (!deleteTarget) return;
     const { type, id } = deleteTarget;
 
@@ -632,7 +669,7 @@ export default function CoursePage({ currentUser }) {
                   <MessageSquare size={24} /> DISKUSI KELAS
                 </h3>
                 
-                <form onSubmit={handleSendComment} className="border-4 border-black p-4 sm:p-6 bg-purple-100 mb-6 sm:mb-8 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                {!isGuest && <form onSubmit={handleSendComment} className="border-4 border-black p-4 sm:p-6 bg-purple-100 mb-6 sm:mb-8 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
                   <div className="flex flex-col mb-4">
                     <label className="font-black mb-2 text-base sm:text-lg uppercase">Pesan Diskusi</label>
                     <textarea
@@ -694,7 +731,7 @@ export default function CoursePage({ currentUser }) {
                       {isUploadingComment ? 'MENGIRIM...' : 'KIRIM'}
                     </button>
                   </div>
-                </form>
+                </form>}
 
                 <div className="space-y-4 sm:space-y-6 max-h-[500px] sm:max-h-[600px] overflow-y-auto pr-1 sm:pr-2">
                   {comments.length === 0 ? (

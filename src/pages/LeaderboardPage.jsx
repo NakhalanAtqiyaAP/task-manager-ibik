@@ -3,13 +3,22 @@ import { supabase } from '../lib/supabase';
 import { Trophy, Medal, Award, Frown, Download, Star, Flame, Zap } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { motion } from 'framer-motion'; 
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 
 export default function LeaderboardPage({ studentId }) {
+  const isGuest = useGuestMode();
   const [leaders, setLeaders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const fetchLeaderboard = async () => {
     setLoading(true);
+    const { data: guestStudents, error: guestError } = await supabase
+      .from('students')
+      .select('id')
+      .eq('role', 'guest');
+    if (guestError) console.error('Gagal memuat akun guest:', guestError);
+    const guestIds = new Set((guestStudents || []).map((student) => student.id));
+
     const { data, error } = await supabase
       .from('monthly_leaderboard')
       .select('*')
@@ -17,11 +26,13 @@ export default function LeaderboardPage({ studentId }) {
       .order('nama', { ascending: true });
 
     if (!error && data) {
-      const formattedData = data.map(item => ({
+      const formattedData = data
+        .filter((item) => !guestIds.has(item.student_id))
+        .map(item => ({
         ...item,
         total_points: Number(item.total_points || 0),
         completed_count: Number(item.completed_count || 0)
-      }));
+        }));
       setLeaders(formattedData);
     } else {
       console.error("Gagal memuat leaderboard:", error);
@@ -46,6 +57,11 @@ export default function LeaderboardPage({ studentId }) {
   }, []);
 
   const downloadPDF = (scorePoints, studentName, certData) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     const doc = new jsPDF({ 
       orientation: 'landscape', 
       unit: 'mm', 
@@ -193,7 +209,7 @@ export default function LeaderboardPage({ studentId }) {
               <p className="text-sm sm:text-base font-bold uppercase text-black mb-4 sm:mb-6 border-b-2 border-black pb-4">
                 Kamu telah mendominasi TI-25-KA bulan ini dengan perolehan poin tertinggi.
               </p>
-              <button 
+              {!isGuest && <button
                 onClick={() => downloadPDF(leaders[0].total_points, leaders[0].nama, { 
                   title: "KING OF THE MONTH", 
                   month: new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) 
@@ -202,7 +218,7 @@ export default function LeaderboardPage({ studentId }) {
               >
                 <Download className="w-6 h-6 sm:w-8 sm:h-8" /> 
                 <span className="text-center">AMBIL SERTIFIKAT</span>
-              </button>
+              </button>}
             </div>
           ) : (
             <div className="bg-black border-4 sm:border-8 border-white p-4 sm:p-8 shadow-[8px_8px_0px_0px_rgba(255,255,255,0.2)] sm:shadow-[15px_15px_0px_0px_rgba(255,255,255,0.2)] text-center text-white">

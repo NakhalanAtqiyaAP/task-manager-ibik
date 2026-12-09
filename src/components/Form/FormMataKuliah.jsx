@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast'; 
+import { useGuestMode, warnGuestReadOnly } from '../../lib/guestMode';
 
 export default function FormMataKuliah({ onComplete }) {
+  const isGuest = useGuestMode();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({ 
     kode_matkul: '', 
@@ -13,6 +15,11 @@ export default function FormMataKuliah({ onComplete }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {

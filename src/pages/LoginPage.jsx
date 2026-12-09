@@ -35,9 +35,9 @@ export default function Login() {
       authenticated_at: new Date().toISOString(),
     }));
 
-    setStudentName(student.nama);
+    setStudentName(student.nama || student.nim || 'Guest');
     
-    toast.success(`Selamat datang, ${student.nama}!`);
+    toast.success(`Selamat datang, ${student.nama || student.nim || 'Guest'}!`);
     
     setIsBooting(true);
 

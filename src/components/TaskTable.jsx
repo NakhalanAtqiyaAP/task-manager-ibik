@@ -6,6 +6,7 @@ import { CheckCircle2, Award, Zap } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import HistoryDashboard from './HistoryDashboard';
 import DateRangePicker from './DateRangePicker';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 
 const calculateTaskPoints = (createdAtIso, deadlineIso, completedAt = new Date()) => {
   const created = new Date(createdAtIso || Date.now() - 7 * 24 * 60 * 60 * 1000).getTime();
@@ -24,6 +25,7 @@ const calculateTaskPoints = (createdAtIso, deadlineIso, completedAt = new Date()
 };
 
 export default function TaskTable({ studentId, onRefresh }) {
+  const isGuest = useGuestMode();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
@@ -37,6 +39,7 @@ export default function TaskTable({ studentId, onRefresh }) {
   const displayedTasks = showAll ? tasks : tasks.slice(0, 3);
 
   const syncExpiredTasks = async () => {
+    if (isGuest) return;
     if (!studentId || syncLock.current) return; 
     syncLock.current = true;
     const now = new Date().toISOString();
@@ -160,6 +163,11 @@ export default function TaskTable({ studentId, onRefresh }) {
   }, [selectedCourse, dateRange]);
 
   const handleToggleTask = async (taskItem) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     const currentStatus = taskItem.is_completed;
     const newStatus = !currentStatus;
 
@@ -430,16 +438,22 @@ export default function TaskTable({ studentId, onRefresh }) {
                     }`}
                 >
                   <div className="p-4 border-r-4 border-black flex-shrink-0 relative z-10">
-                    <button
-                      onClick={() => handleToggleTask(item)}
-                      className={`w-10 h-10 border-4 border-black flex items-center justify-center transition-all duration-300 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-1 active:translate-y-1 
+                    {isGuest ? (
+                      <span className="w-10 h-10 border-4 border-black flex items-center justify-center bg-gray-200 text-[9px] font-black uppercase">
+                        Lihat
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => handleToggleTask(item)}
+                        className={`w-10 h-10 border-4 border-black flex items-center justify-center transition-all duration-300 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-1 active:translate-y-1
                         ${isDone 
                           ? 'bg-green-400 group-hover:bg-green-500 group-hover:-translate-y-1 group-hover:-translate-x-1 group-hover:shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]' 
                           : 'bg-white group-hover:bg-yellow-400 group-hover:-translate-y-1 group-hover:-translate-x-1 group-hover:shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]'
                         }`}
-                    >
-                      <CheckCircle2 className={`w-6 h-6 text-black stroke-[3px] transition-transform duration-300 ${!isDone && 'group-hover:scale-110'}`} />
-                    </button>
+                      >
+                        <CheckCircle2 className={`w-6 h-6 text-black stroke-[3px] transition-transform duration-300 ${!isDone && 'group-hover:scale-110'}`} />
+                      </button>
+                    )}
                   </div>
 
                   <div className={`p-4 flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-transform duration-300 ${!isDone && 'group-hover:translate-x-1'}`}>
@@ -453,7 +467,7 @@ export default function TaskTable({ studentId, onRefresh }) {
                       
                       <div className="flex flex-wrap items-center gap-2">
                         {!isDone && <MateriAction materi={item.tasks?.materi} />}
-                        {!isDone && renderSubmissionAction()}
+                        {!isGuest && !isDone && renderSubmissionAction()}
                       </div>
 
                       {item.tasks?.deskripsi && (

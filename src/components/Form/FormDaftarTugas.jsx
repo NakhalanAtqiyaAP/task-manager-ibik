@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast'; 
+import { useGuestMode, warnGuestReadOnly } from '../../lib/guestMode';
 
 export default function FormDaftarTugas({ onComplete }) {
+  const isGuest = useGuestMode();
   const [formData, setFormData] = useState({ nama: '', nim: '', no_wa: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     setIsSubmitting(true);
 
     const { error } = await supabase.from('students').insert([formData]);

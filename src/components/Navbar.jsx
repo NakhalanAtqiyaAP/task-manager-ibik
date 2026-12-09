@@ -22,17 +22,18 @@ export default function Navbar({ onMenuAction, currentUser, onToggleProfile }) {
 
   // Tambahkan property 'icon' ke dalam array menu
   const allMenuItems = [
-    { name: 'Dashboard', allowedRoles: ['admin', 'student'], icon: <LayoutDashboard size={18} strokeWidth={3} /> },
-    { name: 'Member', allowedRoles: ['admin', 'student'], icon: <Users size={18} strokeWidth={3} /> },
-    { name: 'Leaderboard', allowedRoles: ['admin', 'student'], icon: <Trophy size={18} strokeWidth={3} /> },
-    { name: 'Gallery', allowedRoles: ['admin', 'student'], icon: <Image size={18} strokeWidth={3} /> },
-    { name: 'Kursus', allowedRoles: ['admin', 'student'], icon: <Calendar size={18} strokeWidth={3} /> },
-    { name: 'Daftar Tugas', allowedRoles: ['admin', 'student'], icon: <ClipboardList size={18} strokeWidth={3} /> },
+    { name: 'Dashboard', allowedRoles: ['admin', 'student', 'guest'], icon: <LayoutDashboard size={18} strokeWidth={3} /> },
+    { name: 'Member', allowedRoles: ['admin', 'student', 'guest'], icon: <Users size={18} strokeWidth={3} /> },
+    { name: 'Leaderboard', allowedRoles: ['admin', 'student', 'guest'], icon: <Trophy size={18} strokeWidth={3} /> },
+    { name: 'Gallery', allowedRoles: ['admin', 'student', 'guest'], icon: <Image size={18} strokeWidth={3} /> },
+    { name: 'Kursus', allowedRoles: ['admin', 'student', 'guest'], icon: <Calendar size={18} strokeWidth={3} /> },
+    { name: 'Daftar Tugas', allowedRoles: ['admin', 'student', 'guest'], icon: <ClipboardList size={18} strokeWidth={3} /> },
     { name: 'Mahasiswa', allowedRoles: ['admin'], icon: <UserSquare2 size={18} strokeWidth={3} /> },
     { name: 'Mata Kuliah', allowedRoles: ['admin'], icon: <BookOpen size={18} strokeWidth={3} /> }
   ];
 
   const userRole = currentUser?.role || 'student';
+  const isGuest = userRole === 'guest';
   const filteredItems = allMenuItems.filter(item => item.allowedRoles.includes(userRole));
 
   const handleAction = (category, mode) => {
@@ -135,13 +136,13 @@ export default function Navbar({ onMenuAction, currentUser, onToggleProfile }) {
                     <Search size={14} strokeWidth={3} />
                     Tampilkan Data
                   </button>
-                  <button
+                  {!isGuest && <button
                     onClick={() => { handleAction(item.name, 'create'); closeSidebar(); }}
                     className="w-full text-left px-8 py-3 font-black uppercase text-xs flex items-center gap-2 hover:bg-green-400"
                   >
                     <PlusSquare size={14} strokeWidth={3} />
                     Bikin Data
-                  </button>
+                  </button>}
                 </div>
               )}
             </div>

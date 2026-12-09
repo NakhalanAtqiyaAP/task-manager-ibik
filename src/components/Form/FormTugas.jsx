@@ -3,8 +3,10 @@ import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast';
 import JSZip from 'jszip'; 
 import { getStudentCurrentSemester } from '../../utilts/semesterHelper';
+import { useGuestMode, warnGuestReadOnly } from '../../lib/guestMode';
 
 export default function FormTugas({ onComplete, student = null }) {
+  const isGuest = useGuestMode();
   const currentSemester = getStudentCurrentSemester(student);
   const [activeCourses, setActiveCourses] = useState([]);
   const [allStudents, setAllStudents] = useState([]); 
@@ -48,6 +50,7 @@ export default function FormTugas({ onComplete, student = null }) {
       const { data: students } = await supabase
         .from('students')
         .select('id, nama, nim')
+        .or('role.is.null,role.neq.guest')
         .order('nama', { ascending: true });
       if (students) setAllStudents(students);
     }
@@ -89,6 +92,10 @@ export default function FormTugas({ onComplete, student = null }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
 
     if (selectedStudents.length === 0) {
       return toast.error("PILIH MINIMAL 1 MAHASISWA!", {

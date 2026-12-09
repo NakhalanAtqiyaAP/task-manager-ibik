@@ -55,7 +55,7 @@ export function useAuth() {
 
           const lastLogin = localStorage.getItem('last_log_at');
           const now = new Date().getTime();
-          if (!lastLogin || now - lastLogin > 60000) {
+          if (student.role !== 'guest' && (!lastLogin || now - lastLogin > 60000)) {
             await supabase.from('login_history').insert([
               { student_id: student.id, email: userEmail, login_method: currentSession.user.app_metadata?.provider || 'password' }
             ]);
@@ -89,9 +89,9 @@ export function useAuth() {
 
         if (manualUser) {
           const parsed = JSON.parse(manualUser);
-          if (parsed && parsed.email) {
+          if (parsed && (parsed.id || parsed.nim || parsed.email)) {
             setCurrentUser(parsed);
-            setSession({ user: { email: parsed.email }, app_metadata: { provider: 'manual' } });
+            setSession({ user: { email: parsed.email || null }, app_metadata: { provider: 'manual' } });
             setIsAuthorized(true);
             setIsCheckingAuth(false);
             return;

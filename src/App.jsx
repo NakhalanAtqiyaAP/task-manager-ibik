@@ -28,11 +28,13 @@ import farewellAudio from './assets/laguPerpisahan.mp3';
 
 import { useAuth } from './hooks/useAuth';
 import { useStudentTasks } from './hooks/useStudentTasks';
+import { GuestModeProvider } from './lib/GuestModeContext';
 
 export default function App() {
   const [activeView, setActiveView] = useState('Dashboard');
 
   const { isAuthorized, isCheckingAuth, currentUser, showOAuthBooting, oauthBootUserName, logout } = useAuth();
+  const isGuest = currentUser?.role === 'guest';
   const { tasks, loading, fetchStudentTasks } = useStudentTasks(currentUser, isAuthorized);
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -148,6 +150,7 @@ export default function App() {
   }, [activeView, loading]); 
 
   const handleMenuAction = (category, mode) => {
+    if (isGuest && (mode === 'create' || ['Mahasiswa', 'Mata Kuliah'].includes(category))) return;
     if (category === 'Logout') {
       stopAndResetAudio();
       logout();
@@ -203,6 +206,7 @@ export default function App() {
   if (!isAuthorized) return <Login />;
 
   return (
+    <GuestModeProvider isGuest={isGuest}>
     <>
       <Toaster 
         position="top-center" 
@@ -243,6 +247,11 @@ export default function App() {
         />
 
         <main className="w-full min-w-0 max-w-7xl mx-auto pt-4 sm:pt-8 px-3 sm:px-6 lg:px-8 transition-all duration-300 min-h-screen">
+          {isGuest && (
+            <div className="mb-6 border-4 border-black bg-yellow-300 px-4 py-3 text-center font-black uppercase shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+              Mode Guest — Read-Only / Lihat Saja
+            </div>
+          )}
           {activeView === 'Dashboard' ? (
             <>
               <Hero taskCount={activeTasksCount} loading={loading} user={currentUser} />
@@ -305,7 +314,7 @@ export default function App() {
           
           <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-white">
             <Profile 
-              userEmail={profileUser?.email} 
+              user={profileUser}
               onProfileUpdate={(updatedUser) => setProfileUser((user) => ({ ...user, ...updatedUser }))} 
               onLogout={() => { 
                 stopAndResetAudio();
@@ -317,5 +326,6 @@ export default function App() {
         </div>
       </div>
     </>
+    </GuestModeProvider>
   );
 }

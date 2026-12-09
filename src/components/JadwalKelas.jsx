@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import ManajemenDosen from './ManajemenDosen';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 import {
   Edit2,
   Plus,
@@ -31,6 +32,7 @@ const regularDropDays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const daysName = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 export default function JadwalKelas({ userRole }) {
+  const isGuest = useGuestMode();
   const defaultSemester = getCurrentSemester(2025);
 
   const [schedules, setSchedules] = useState([]);
@@ -156,6 +158,11 @@ export default function JadwalKelas({ userRole }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     const payload = {
       ...formData,
       tanggal_ujian: formData.tipe_jadwal !== 'Reguler' && formData.tanggal_ujian ? formData.tanggal_ujian : null,
@@ -197,6 +204,11 @@ export default function JadwalKelas({ userRole }) {
   };
 
   const handleDrop = async (e, targetDay) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     e.preventDefault();
     setDragOverDay(null);
 
@@ -246,6 +258,11 @@ export default function JadwalKelas({ userRole }) {
   };
 
   async function handleResetUjian() {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     if (confirm(`⚠️ PERINGATAN: Anda yakin ingin MENGHAPUS SEMUA jadwal ${viewMode} di Semester ${activeSemester}? Aksi ini tidak dapat dibatalkan!`)) {
       setLoading(true);
       const { error } = await supabase
@@ -297,6 +314,17 @@ export default function JadwalKelas({ userRole }) {
       hari_asal: s.hari_asal || null
     });
     setIsEditing(true);
+  };
+
+  const handleDeleteSchedule = async (schedule) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+    if (confirm(`Hapus jadwal ${schedule.mata_kuliah}?`)) {
+      const { error } = await supabase.from('jadwal_kuliah').delete().eq('id', schedule.id);
+      if (!error) fetchSchedules();
+    }
   };
 
   const openTimePicker = (event) => {
@@ -748,12 +776,7 @@ export default function JadwalKelas({ userRole }) {
                                       <Edit2 size={15} className="text-black" strokeWidth={2.5} />
                                     </button>
                                     <button
-                                      onClick={async () => {
-                                        if (confirm(`Hapus jadwal ${s.mata_kuliah}?`)) {
-                                          const { error } = await supabase.from('jadwal_kuliah').delete().eq('id', s.id);
-                                          if (!error) fetchSchedules();
-                                        }
-                                      }}
+                                      onClick={() => handleDeleteSchedule(s)}
                                       className="bg-red-500 hover:bg-red-600 p-2 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
                                     >
                                       <Trash2 size={15} className="text-white" strokeWidth={2.5} />

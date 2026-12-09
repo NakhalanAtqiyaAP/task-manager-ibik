@@ -47,21 +47,28 @@ export default function MemberPage() {
 
   useEffect(() => {
     async function fetchData() {
-      const { data: leaderData } = await supabase
+      const { data: guestData, error: guestError } = await supabase
+        .from('students')
+        .select('id')
+        .eq('role', 'guest');
+      if (guestError) console.error('Gagal memuat akun guest:', guestError);
+      const guestIds = new Set((guestData || []).map((student) => student.id));
+
+      const { data: leaderData, error: leaderError } = await supabase
         .from('monthly_leaderboard') 
         .select('student_id')
-        .order('completed_count', { ascending: false })
-        .limit(1)
-        .single();
+        .order('completed_count', { ascending: false });
 
-      if (leaderData) {
-        setTopStudentId(leaderData.student_id);
+      if (leaderError) console.error('Gagal memuat pemimpin leaderboard:', leaderError);
+      const topStudent = (leaderData || []).find((leader) => !guestIds.has(leader.student_id));
+      if (topStudent) {
+        setTopStudentId(topStudent.student_id);
       }
 
-      // Pastikan memilih kolom 'status' dari tabel students
       const { data: studentsData, error } = await supabase
         .from('students')
-        .select('id, nama, nim, avatar_url, hobby, phone_num, quotes, media_sosial, sertifikat, status') 
+        .select('id, nama, nim, avatar_url, hobby, phone_num, quotes, media_sosial, sertifikat, status, role')
+        .or('role.is.null,role.neq.guest')
         .order('nama', { ascending: true });
 
       if (!error && studentsData) {

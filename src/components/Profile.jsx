@@ -9,7 +9,29 @@ import {
   Camera, Plus, X, Save, Edit3, LogOut, Hash, Quote, Lock, Eye, EyeOff,
   Link as LinkIcon, Globe, Check, Download, Trophy
 } from 'lucide-react';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 
+const normalizeList = (value) => {
+  if (Array.isArray(value)) return value;
+  if (value == null || value === '' || value === '-') return [];
+  return [value];
+};
+
+const normalizeProfile = (data) => ({
+  ...data,
+  nama: data.nama && data.nama !== '-' ? data.nama : 'Guest',
+  nim: data.nim && data.nim !== '-' ? data.nim : '—',
+  kelas: data.kelas && data.kelas !== '-' ? data.kelas : '—',
+  avatar_url: data.avatar_url && data.avatar_url !== '-' ? data.avatar_url : null,
+  quotes: data.quotes && data.quotes !== '-' ? data.quotes : '',
+  hobby: data.hobby == null || data.hobby === '-'
+    ? []
+    : Array.isArray(data.hobby)
+      ? data.hobby
+      : String(data.hobby).split(',').map((item) => item.trim()).filter((item) => item && item !== '-'),
+  media_sosial: normalizeList(data.media_sosial).filter((item) => item && typeof item === 'object'),
+  sertifikat: normalizeList(data.sertifikat).filter((item) => item && typeof item === 'object')
+});
 
 const createImage = (url) =>
   new Promise((resolve, reject) => {
@@ -47,7 +69,8 @@ async function getCroppedImg(imageSrc, pixelCrop) {
   });
 }
 
-export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
+export default function Profile({ user, onProfileUpdate, onLogout }) {
+  const isGuest = useGuestMode();
   const [profile, setProfile] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({});
@@ -67,17 +90,30 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
 
   useEffect(() => {
     async function getProfile() {
-      if (!userEmail) return;
-      const { data } = await supabase.from('students').select('*').eq('email', userEmail).single();
+      if (!user) {
+        setProfile(null);
+        setFormData({});
+        return;
+      }
+      const initialProfile = normalizeProfile(user);
+      setProfile(initialProfile);
+      setFormData(initialProfile);
+      setIsEditing(false);
+      if (!user.id) return;
+
+      const { data, error } = await supabase.from('students').select('*').eq('id', user.id).maybeSingle();
+      if (error) {
+        console.error('Profile lookup failed:', error);
+        return;
+      }
       if (data) {
-        setProfile(data);
-        const hobbyArray = data.hobby ? data.hobby.split(',').map(h => h.trim()) : [];
-        const mediaSosialArray = data.media_sosial || [];
-        setFormData({ ...data, hobby: hobbyArray, media_sosial: mediaSosialArray });
+        const normalizedProfile = normalizeProfile(data);
+        setProfile(normalizedProfile);
+        setFormData(normalizedProfile);
       }
     }
     getProfile();
-  }, [userEmail]);
+  }, [user]);
 
   const addTag = (e) => {
     if (e.key === 'Enter' || e.type === 'click') {
@@ -95,7 +131,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
   };
 
   const getSocialIcon = (platform, size = 16) => {
-    const p = platform.toLowerCase();
+    const p = platform?.toLowerCase();
     const style = { width: size, height: size, fill: 'currentColor' };
     switch(p) {
       case 'instagram': return <svg viewBox="0 0 24 24" style={style}><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>;
@@ -137,6 +173,11 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
   }, []);
 
   const handleCropConfirm = async () => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     try {
       setUploading(true);
       setIsCropModalOpen(false); 
@@ -165,6 +206,11 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
     }
   };
   const handleUpdate = async () => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     const { error } = await supabase
       .from('students')
       .update({
@@ -174,7 +220,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
         quotes: formData.quotes,
         media_sosial: formData.media_sosial 
       })
-      .eq('email', userEmail);
+      .eq('id', user.id);
 
     if (!error) {
       toast.success("PROFILE UPDATED: DATA BERHASIL DISIMPAN", {
@@ -184,7 +230,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
       setIsEditing(false);
       setProfile(formData);
       if (onProfileUpdate) onProfileUpdate(formData); 
-      const localData = JSON.parse(localStorage.getItem('manual_auth_user'));
+      const localData = JSON.parse(localStorage.getItem('manual_auth_user') || '{}');
       localStorage.setItem('manual_auth_user', JSON.stringify({...localData, ...formData}));
     } else {
       toast.error(error.message);
@@ -200,6 +246,11 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
   );
 
   const downloadCertificate = (certData) => {
+  if (isGuest) {
+    warnGuestReadOnly();
+    return;
+  }
+
   const doc = new jsPDF({ 
     orientation: 'landscape', 
     unit: 'mm', 
@@ -240,7 +291,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
 
   // --- LOGIKA RESPONSIVE NAMA ---
   let fontSize = 60;
-  const cleanName = profile.nama.toUpperCase();
+  const cleanName = String(profile.nama || 'Guest').toUpperCase();
   doc.setFont("helvetica", "bold");
   doc.setFontSize(fontSize);
   while (doc.getTextWidth(cleanName) > 250 && fontSize > 20) {
@@ -280,7 +331,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
   doc.setFontSize(10);
   doc.text("TI-25-KA", 20, 200);
 
-  doc.save(`Sertifikat_${certData.month.replace(/\s+/g, '_')}_${profile.nama}.pdf`);
+  doc.save(`Sertifikat_${String(certData.month || 'Bulan').replace(/\s+/g, '_')}_${profile.nama}.pdf`);
 };
 
   return (
@@ -300,7 +351,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
                 alt="Avatar" 
                 className="w-full h-full object-cover"
               />
-              {isEditing && (
+              {isEditing && !isGuest && (
                 <label className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 flex items-center justify-center cursor-pointer transition-opacity">
                   <Camera className="text-white" size={32} />
                   <input type="file" accept="image/*" className="hidden" onChange={onFileChange} disabled={uploading} />
@@ -338,7 +389,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
                     className="bg-yellow-300 border-2 border-black px-2 py-1 text-[10px] font-black uppercase flex items-center gap-2 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]"
                   >
                     {tag}
-                    {isEditing && (
+                    {isEditing && !isGuest && (
                       <button onClick={() => removeTag(tag)} className="hover:text-red-600 transition-colors"><X size={12} strokeWidth={4} /></button>
                     )}
                   </motion.span>
@@ -346,7 +397,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
               </AnimatePresence>
               {formData.hobby?.length === 0 && <span className="text-[10px] text-gray-400 italic font-bold tracking-widest">DATA_EMPTY...</span>}
             </div>
-            {isEditing && (
+            {isEditing && !isGuest && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-2">
                 <input 
                   placeholder="TYPE_HERE..."
@@ -374,13 +425,15 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
           <Trophy size={28} className="mb-2 text-black" strokeWidth={2.5} />
           <span className="text-[9px] font-black uppercase text-center leading-tight mb-1">{cert.title}</span>
           <span className="text-[8px] font-bold bg-white border-2 border-black px-2 py-0.5 uppercase">{cert.month}</span>
-          <button 
-            onClick={() => downloadCertificate(cert)}
-            className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity duration-200"
-          >
-            <Download size={20} className="text-green-400 mb-1" strokeWidth={3} />
-            <span className="text-[8px] text-white font-black uppercase">Download</span>
-          </button>
+            {!isGuest && (
+              <button
+                onClick={() => downloadCertificate(cert)}
+                className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity duration-200"
+              >
+                <Download size={20} className="text-green-400 mb-1" strokeWidth={3} />
+                <span className="text-[8px] text-white font-black uppercase">Download</span>
+              </button>
+            )}
         </motion.div>
       ))
     ) : (
@@ -399,7 +452,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
               {formData.media_sosial?.map((social, index) => (
                 <div key={index} className="bg-blue-300 border-2 border-black px-3 py-1.5 flex items-center gap-2 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] transition-all">
                   {getSocialIcon(social.platform)}
-                  {!isEditing ? (
+                  {!isEditing || isGuest ? (
                     <a href={social.url} target="_blank" rel="noopener noreferrer" className="text-[10px] font-black uppercase hover:underline">{social.platform}</a>
                   ) : (
                     <>
@@ -413,7 +466,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
               ))}
               {formData.media_sosial?.length === 0 && <span className="text-[10px] text-gray-400 italic font-bold tracking-widest mt-1">NO_LINKS...</span>}
             </div>
-            {isEditing && (
+            {isEditing && !isGuest && (
               <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="flex flex-col sm:flex-row gap-2 mt-3 p-3 border-4 border-black bg-white">
                 <select 
                   value={socialPlatform} onChange={(e) => setSocialPlatform(e.target.value)}
@@ -446,7 +499,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
               className="w-full border-4 border-black p-4 font-bold text-sm italic focus:bg-blue-50 disabled:bg-gray-100 resize-none h-24 shadow-[4px_4px_0px_0px_rgba(0,0,0,0.1)] outline-none"
             />
           </section>
-          <section>
+          {!isGuest && <section>
           <label className="flex items-center gap-2 font-black text-[10px] uppercase mb-2 text-gray-500">
             <Lock size={12} /> PASSWORD
           </label>
@@ -472,15 +525,15 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
               )}
             </button>
           </div>
-        </section>
+        </section>}
 
           {/* ACTION BUTTONS */}
           <div className="pt-4 space-y-3 pb-8">
-            {!isEditing ? (
+            {!isEditing && !isGuest ? (
               <button onClick={() => setIsEditing(true)} className="w-full bg-green-400 border-4 border-black py-4 font-black uppercase text-lg shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] hover:translate-x-1 hover:translate-y-1 hover:shadow-none hover:bg-green-400 transition-all flex items-center justify-center gap-3">
                 <Edit3 size={20} strokeWidth={3} /> Edit Profile
               </button>
-            ) : (
+            ) : isEditing && !isGuest ? (
               <div className="grid grid-cols-2 gap-4">
                 <button onClick={handleUpdate} className="bg-green-400 border-4 border-black py-4 font-black uppercase shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2">
                   <Save size={18} /> Simpan
@@ -489,7 +542,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
                   Batal
                 </button>
               </div>
-            )}
+            ) : null}
             
             <button onClick={onLogout} className="w-full bg-red-600 text-white py-4 font-black uppercase border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] hover:bg-red-700 transition-all flex items-center justify-center gap-3 mt-4">
               <LogOut size={20} strokeWidth={3} /> Logout
@@ -499,7 +552,7 @@ export default function Profile({ userEmail, onProfileUpdate, onLogout }) {
       </motion.div>
 
       <AnimatePresence>
-        {isCropModalOpen && imageSrc && (
+        {!isGuest && isCropModalOpen && imageSrc && (
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"

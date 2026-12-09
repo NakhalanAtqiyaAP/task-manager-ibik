@@ -3,8 +3,10 @@ import { supabase } from '../lib/supabase';
 import { X, Heart, Reply } from 'lucide-react';
 import toast from 'react-hot-toast';
 import MediaSlider from './MediaSlider';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 
 export default function CommentModal({ post, user, onClose, onCommentAdded }) {
+  const isGuest = useGuestMode();
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
   const [replyingTo, setReplyingTo] = useState(null);
@@ -28,6 +30,11 @@ export default function CommentModal({ post, user, onClose, onCommentAdded }) {
   useEffect(() => { fetchComments(); }, [post.id]);
 
   const handleSubmit = async (e) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     e.preventDefault();
     if (!newComment.trim()) return;
 
@@ -50,6 +57,11 @@ export default function CommentModal({ post, user, onClose, onCommentAdded }) {
   };
 
   const handleLikeComment = async (commentId, hasLiked) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     if (hasLiked) {
       await supabase.from('comment_likes').delete().eq('comment_id', commentId).eq('student_id', user.id);
     } else {
@@ -107,13 +119,13 @@ export default function CommentModal({ post, user, onClose, onCommentAdded }) {
                       
                       {/* Action Komentar */}
                       <div className="flex gap-4 mt-2 ml-1 items-center">
-                        <button 
+                        {!isGuest && <button
                           onClick={() => handleLikeComment(comment.id, hasLiked)}
                           className={`flex items-center gap-1 text-[10px] font-black uppercase transition-colors ${hasLiked ? 'text-red-500' : 'text-gray-500 hover:text-black'}`}
                         >
                           <Heart size={14} fill={hasLiked ? "currentColor" : "none"} /> {comment.comment_likes?.length || 0} LIKE
-                        </button>
-                        <button 
+                        </button>}
+                        {!isGuest && <button
                           onClick={() => {
                             setReplyingTo(comment);
                             document.getElementById('comment-input').focus();
@@ -121,7 +133,7 @@ export default function CommentModal({ post, user, onClose, onCommentAdded }) {
                           className="flex items-center gap-1 text-[10px] font-black uppercase text-gray-500 hover:text-black"
                         >
                           <Reply size={14} /> BALAS
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   </div>
@@ -141,12 +153,12 @@ export default function CommentModal({ post, user, onClose, onCommentAdded }) {
                             <span className="text-[10px] font-black uppercase text-blue-700 block">{reply.students?.nama}</span>
                             <p className="text-xs font-bold leading-tight">{reply.comment_text}</p>
                           </div>
-                          <button 
+                          {!isGuest && <button
                             onClick={() => handleLikeComment(reply.id, replyHasLiked)}
                             className={`mt-1 text-[9px] font-black uppercase ${replyHasLiked ? 'text-red-500' : 'text-gray-500'}`}
                           >
                             {reply.comment_likes?.length || 0} LIKE
-                          </button>
+                          </button>}
                         </div>
                       </div>
                     );
@@ -158,13 +170,13 @@ export default function CommentModal({ post, user, onClose, onCommentAdded }) {
 
           {/* Input Footer */}
           <div className="shrink-0">
-            {replyingTo && (
+            {!isGuest && replyingTo && (
               <div className="bg-blue-100 border-t-4 border-black px-4 py-1 flex justify-between items-center">
                 <span className="text-[10px] font-black uppercase">Membalas @{replyingTo.students?.nama}</span>
                 <button onClick={() => setReplyingTo(null)} className="text-red-500 font-bold text-xs">BATAL</button>
               </div>
             )}
-            <form onSubmit={handleSubmit} className="p-4 border-t-4 border-black bg-white flex gap-2">
+            {!isGuest && <form onSubmit={handleSubmit} className="p-4 border-t-4 border-black bg-white flex gap-2">
               <input 
                 id="comment-input"
                 type="text"
@@ -179,7 +191,7 @@ export default function CommentModal({ post, user, onClose, onCommentAdded }) {
               >
                 KIRIM
               </button>
-            </form>
+            </form>}
           </div>
         </div>
       </div>

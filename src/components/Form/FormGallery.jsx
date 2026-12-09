@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Image, Film, Send, X, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useGuestMode, warnGuestReadOnly } from '../../lib/guestMode';
 
 export default function CreatePost({ user, onPostCreated }) {
+  const isGuest = useGuestMode();
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
@@ -29,6 +31,11 @@ export default function CreatePost({ user, onPostCreated }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     if (!content && files.length === 0) return toast.error("Postingan kosong!");
 
     setUploading(true);

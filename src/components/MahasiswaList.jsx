@@ -3,8 +3,10 @@ import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { Edit3, Trash2, X, Save, User } from 'lucide-react';
+import { useGuestMode, warnGuestReadOnly } from '../lib/guestMode';
 
 export default function StudentList() {
+  const isGuest = useGuestMode();
   const [students, setStudents] = useState([]);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -15,12 +17,21 @@ export default function StudentList() {
   }, []);
 
   async function fetchStudents() {
-    const { data } = await supabase.from('students').select('*').order('nama', { ascending: true });
-    if (data) setStudents(data);
+    const { data, error } = await supabase.from('students').select('*').or('role.is.null,role.neq.guest').order('nama', { ascending: true });
+    if (error) {
+      console.error('Gagal memuat daftar mahasiswa:', error);
+      return;
+    }
+    setStudents(data || []);
   }
 
   // FUNGSI DELETE
   const handleDelete = async (id, nama) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     const confirmDelete = window.confirm(`Hapus mahasiswa ${nama}?`);
     if (!confirmDelete) return;
 
@@ -46,6 +57,11 @@ export default function StudentList() {
   // FUNGSI SAVE EDIT
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
     const { error } = await supabase
       .from('students')
       .update({
