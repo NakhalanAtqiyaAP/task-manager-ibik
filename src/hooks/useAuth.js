@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
 
+const sanitizeStudent = (student) => {
+  if (!student) return null;
+  const { password: _removedPassword, ...safeStudent } = student;
+  return safeStudent;
+};
+
 export function useAuth() {
   const [session, setSession] = useState(null);
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -39,12 +45,13 @@ export function useAuth() {
         }
 
         if (student) {
+          const safeStudent = sanitizeStudent(student);
           setSession(currentSession);
           setIsAuthorized(true);
-          setCurrentUser(student);
+          setCurrentUser(safeStudent);
 
           if (oauthBootRequest) {
-            setOAuthBootUserName(student.nama || userEmail || 'Pengguna');
+            setOAuthBootUserName(safeStudent.nama || userEmail || 'Pengguna');
             setShowOAuthBooting(true);
 
             setTimeout(() => {
@@ -55,21 +62,21 @@ export function useAuth() {
 
           const lastLogin = localStorage.getItem('last_log_at');
           const now = new Date().getTime();
-          if (student.role !== 'guest' && (!lastLogin || now - lastLogin > 60000)) {
+          if (safeStudent.role !== 'guest' && (!lastLogin || now - lastLogin > 60000)) {
             await supabase.from('login_history').insert([
-              { student_id: student.id, email: userEmail, login_method: currentSession.user.app_metadata?.provider || 'password' }
+              { student_id: safeStudent.id, email: userEmail, login_method: currentSession.user.app_metadata?.provider || 'password' }
             ]);
             localStorage.setItem('last_log_at', now);
           }
         } else {
-            await supabase.auth.signOut();
-            toast.error('Email tidak terdaftar!', {
-              position: 'top-center',
-              className: 'border-4 border-black rounded-none font-black bg-red-500 text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]'
-            });
-            setSession(null);
-            setIsAuthorized(false);
-            setCurrentUser(null);
+          await supabase.auth.signOut();
+          toast.error('Email tidak terdaftar!', {
+            position: 'top-center',
+            className: 'border-4 border-black rounded-none font-black bg-red-500 text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]'
+          });
+          setSession(null);
+          setIsAuthorized(false);
+          setCurrentUser(null);
         }
       } catch (error) {
         console.error('handleSession error:', error);
@@ -90,8 +97,12 @@ export function useAuth() {
         if (manualUser) {
           const parsed = JSON.parse(manualUser);
           if (parsed && (parsed.id || parsed.nim || parsed.email)) {
-            setCurrentUser(parsed);
-            setSession({ user: { email: parsed.email || null }, app_metadata: { provider: 'manual' } });
+            const safeParsed = sanitizeStudent(parsed);
+            if ('password' in parsed) {
+              localStorage.setItem('manual_auth_user', JSON.stringify(safeParsed));
+            }
+            setCurrentUser(safeParsed);
+            setSession({ user: { email: safeParsed.email || null }, app_metadata: { provider: 'manual' } });
             setIsAuthorized(true);
             setIsCheckingAuth(false);
             return;
@@ -132,12 +143,17 @@ export function useAuth() {
     const resetTimer = () => {
       if (logoutTimer) clearTimeout(logoutTimer);
 
-      logoutTimer = setTimeout(() => {
+      logoutTimer = setTimeout(async () => {
         toast.error('Sesi berakhir karena tidak ada aktivitas selama 2 jam.', {
           position: 'top-center',
           className: 'border-4 border-black rounded-none font-black bg-red-500 text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]'
         });
-        supabase.auth.signOut();
+        localStorage.removeItem('manual_auth_user');
+        await supabase.auth.signOut();
+        setIsAuthorized(false);
+        setCurrentUser(null);
+        setSession(null);
+        setShowOAuthBooting(false);
       }, 7200000);
     };
 
