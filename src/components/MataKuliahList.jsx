@@ -18,35 +18,34 @@ export default function MataKuliahList() {
 
   async function fetchCourses() {
     setLoading(true);
-    const [coursesRes, lecturersRes] = await Promise.all([
+    const [coursesRes, schedulesRes] = await Promise.all([
       supabase
         .from('courses')
         .select(`id, semester, matkul_id, mata_kuliah:matkul_id ( kode_matkul, nama_matkul, sks )`)
         .order('semester', { ascending: true }),
       supabase
-        .from('lecturers')
-        .select('id, nama, mata_kuliah, status')
-        .neq('status', 'tidak_aktif')
+        .from('jadwal_kuliah')
+        .select('mata_kuliah, dosen, semester')
+        .not('dosen', 'is', null)
     ]);
 
     if (coursesRes.data) setCourses(coursesRes.data);
-    if (lecturersRes.data) setLecturers(lecturersRes.data);
+    if (schedulesRes.data) setLecturers(schedulesRes.data);
     setLoading(false);
   }
 
-  const getLecturerNames = (courseName) => {
+  const getLecturerNames = (courseName, semester) => {
     if (!courseName) return '';
     const target = courseName.toLowerCase().trim();
-    return lecturers
-      .filter((lec) =>
-        (lec.mata_kuliah || '')
-          .split(',')
-          .map((item) => item.toLowerCase().trim())
-          .filter(Boolean)
-          .includes(target)
-      )
-      .map((lec) => lec.nama)
-      .join(', ');
+    const names = lecturers
+      .filter((item) => {
+        const sameCourse = (item.mata_kuliah || '').toLowerCase().trim() === target;
+        const sameSemester = !semester || !item.semester || Number(item.semester) === Number(semester);
+        return sameCourse && sameSemester && item.dosen;
+      })
+      .map((item) => item.dosen.trim());
+
+    return [...new Set(names)].join(', ');
   };
 
   // FUNGSI DELETE
