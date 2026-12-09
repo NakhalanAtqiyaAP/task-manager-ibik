@@ -325,14 +325,14 @@ const getItemsForDate = (dayNumber) => {
                   {/* Badge Tugas (Selesai, Aktif, & Terlewat) */}
                   {dayTasks.slice(0, 2).map((t) => {
                     let taskBadgeClass = 'bg-purple-300 text-black';
-                    let taskIcon = '📋';
+                    // let taskIcon = '📋';
 
                     if (t.is_completed) {
                       taskBadgeClass = 'bg-green-300 line-through text-gray-700';
-                      taskIcon = '✅';
+                      // taskIcon = '✅';
                     } else if (t.is_overdue) {
                       taskBadgeClass = 'bg-red-500 text-white font-black';
-                      taskIcon = '🚨';
+                      // taskIcon = '🚨';
                     }
 
                     return (
@@ -340,7 +340,9 @@ const getItemsForDate = (dayNumber) => {
                         key={`task-${t.id}`}
                         className={`border border-black px-1 py-0.5 text-[8px] sm:text-[10px] uppercase truncate shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] flex items-center justify-between ${taskBadgeClass}`}
                       >
-                        <span className="truncate">{taskIcon} {t.judul}</span>
+                        <span className="truncate">
+                          {/* // {taskIcon}  */}
+                          {t.judul}</span>
                       </div>
                     );
                   })}
