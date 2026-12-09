@@ -123,7 +123,7 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
         <div className="bg-black text-white p-4 md:p-6 font-black uppercase flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <span className="text-xl md:text-2xl tracking-tight flex items-center gap-2.5">
             <UserCheck size={26} strokeWidth={2.5} className="text-yellow-400" />
-            Manajemen Akun Dosen (Role: Dosen)
+            Dosen
           </span>
           <button
             onClick={fetchLecturers}
