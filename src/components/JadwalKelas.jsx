@@ -360,11 +360,11 @@ export default function JadwalKelas({ userRole }) {
               {loading ? 'REFRESHING...' : 'REFRESH'}
             </button>
           </div>
-          {isDragEnabled && (
+          {/* {isDragEnabled && (
             <p className="text-[11px] font-bold text-yellow-300 tracking-wide">
               💡 MODE ADMIN: Tarik (drag) mata kuliah ke hari lain untuk memindahkan jadwal otomatis & mengirim pengumuman ke WhatsApp.
             </p>
-          )}
+          )} */}
         </div>
 
         {/* FORM INPUT ADMIN */}
