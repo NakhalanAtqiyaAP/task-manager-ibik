@@ -30,6 +30,7 @@ const getCurrentSemester = (startYear = 2025) => {
 const customDayOrder = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 const regularDropDays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const daysName = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const formatTime = (time) => time?.slice(0, 5) || '';
 
 export default function JadwalKelas({ userRole }) {
   const isGuest = useGuestMode();
@@ -49,12 +50,16 @@ export default function JadwalKelas({ userRole }) {
     jam_mulai: '',
     jam_selesai: '',
     status: 'Offline',
+    status_pindah: 'Normal',
     meeting_link: '',
     semester: defaultSemester,
     tipe_jadwal: 'Reguler',
     tanggal_ujian: '',
     sistem_ujian: 'Closed Book',
-    hari_asal: null
+    hari_asal: null,
+    jam_mulai_asal: null,
+    jam_selesai_asal: null,
+    moved_at: null
   });
 
   const [isEditing, setIsEditing] = useState(false);
@@ -67,7 +72,8 @@ export default function JadwalKelas({ userRole }) {
   const [dragOverDay, setDragOverDay] = useState(null);
 
   const todayName = daysName[new Date().getDay()];
-  const isDragEnabled = userRole === 'admin' && viewMode === 'Reguler';
+  const isAdmin = userRole === 'admin' && !isGuest;
+  const isDragEnabled = isAdmin && viewMode === 'Reguler';
 
   useEffect(() => {
     fetchLecturers();
@@ -163,17 +169,89 @@ export default function JadwalKelas({ userRole }) {
       return;
     }
 
+    const originalHari = formData.original_hari;
+    const originalJamMulai = formData.original_jam_mulai;
+    const originalJamSelesai = formData.original_jam_selesai;
+    const dayChanged = isEditing && formData.hari !== originalHari;
+    const timeChanged = isEditing && (
+      formatTime(formData.jam_mulai) !== originalJamMulai ||
+      formatTime(formData.jam_selesai) !== originalJamSelesai
+    );
+    const originalMovementStatus = formData.original_status_pindah || 'Normal';
+    const movementStatus = isEditing ? (formData.status_pindah || 'Normal') : 'Normal';
+    let movementFields;
+
+    if (movementStatus === 'Normal') {
+      if (originalMovementStatus === 'Normal' && (dayChanged || timeChanged)) {
+        alert('Pilih status perpindahan sebelum mengubah hari atau jam kuliah.');
+        return;
+      }
+      movementFields = {
+        status_pindah: 'Normal',
+        hari_asal: null,
+        jam_mulai_asal: null,
+        jam_selesai_asal: null,
+        moved_at: null
+      };
+    } else if (movementStatus === 'Pindah Jadwal') {
+      if (!dayChanged && originalMovementStatus !== 'Pindah Jadwal') {
+        alert('Ubah hari kuliah sebelum memilih status Pindah Jadwal.');
+        return;
+      }
+      const movementChanged = dayChanged || timeChanged || originalMovementStatus !== movementStatus;
+      movementFields = {
+        status_pindah: movementStatus,
+        hari_asal: dayChanged ? originalHari : formData.hari_asal,
+        jam_mulai_asal: timeChanged ? originalJamMulai : formData.jam_mulai_asal,
+        jam_selesai_asal: timeChanged ? originalJamSelesai : formData.jam_selesai_asal,
+        moved_at: movementChanged ? new Date().toISOString() : formData.moved_at
+      };
+    } else {
+      if (dayChanged) {
+        alert('Pindah Jam hanya dapat digunakan jika hari kuliah tetap sama.');
+        return;
+      }
+      if (!timeChanged && originalMovementStatus !== 'Pindah Jam') {
+        alert('Ubah jam kuliah sebelum memilih status Pindah Jam.');
+        return;
+      }
+      const movementChanged = timeChanged || originalMovementStatus !== movementStatus;
+      movementFields = {
+        status_pindah: movementStatus,
+        hari_asal: null,
+        jam_mulai_asal: timeChanged ? originalJamMulai : formData.jam_mulai_asal,
+        jam_selesai_asal: timeChanged ? originalJamSelesai : formData.jam_selesai_asal,
+        moved_at: movementChanged ? new Date().toISOString() : formData.moved_at
+      };
+    }
+
     const payload = {
       ...formData,
+      ...movementFields,
       tanggal_ujian: formData.tipe_jadwal !== 'Reguler' && formData.tanggal_ujian ? formData.tanggal_ujian : null,
-      hari_asal: formData.status === 'Pindah Jadwal' ? formData.hari_asal : null,
       meeting_link: formData.status === 'Online' ? (formData.meeting_link?.trim() || null) : null
     };
+    delete payload.original_hari;
+    delete payload.original_jam_mulai;
+    delete payload.original_jam_selesai;
+    delete payload.original_status_pindah;
+    delete payload.original_meeting_link;
 
     if (isEditing) {
+      const meetingLinkChanged = formData.meeting_link !== formData.original_meeting_link;
+      delete payload.status;
+      delete payload.meeting_link;
+      if (meetingLinkChanged) {
+        payload.meeting_link = formData.status === 'Online' ? (formData.meeting_link?.trim() || null) : null;
+      }
       const { error } = await supabase.from('jadwal_kuliah').update(payload).eq('id', formData.id);
       if (error) console.error('Error updating:', error);
     } else {
+      payload.status_pindah = 'Normal';
+      payload.hari_asal = null;
+      payload.jam_mulai_asal = null;
+      payload.jam_selesai_asal = null;
+      payload.moved_at = null;
       const { error } = await supabase.from('jadwal_kuliah').insert([payload]);
       if (error) console.error('Error inserting:', error);
     }
@@ -215,7 +293,7 @@ export default function JadwalKelas({ userRole }) {
     if (!isDragEnabled || !draggedSchedule) return;
 
     const fromDay = draggedSchedule.hari;
-    if (fromDay.toLowerCase() === targetDay.toLowerCase()) {
+    if (fromDay?.toLowerCase() === targetDay.toLowerCase()) {
       setDraggedSchedule(null);
       return;
     }
@@ -227,7 +305,15 @@ export default function JadwalKelas({ userRole }) {
     setSchedules(prev =>
       prev.map(item =>
         item.id === movingId
-          ? { ...item, hari: targetDay, hari_asal: fromDay, status: 'Pindah Jadwal', moved_at: movedAtIso }
+          ? {
+              ...item,
+              hari: targetDay,
+              status_pindah: 'Pindah Jadwal',
+              hari_asal: fromDay,
+              jam_mulai_asal: draggedSchedule.jam_mulai_asal || null,
+              jam_selesai_asal: draggedSchedule.jam_selesai_asal || null,
+              moved_at: movedAtIso
+            }
           : item
       )
     );
@@ -237,8 +323,10 @@ export default function JadwalKelas({ userRole }) {
       .from('jadwal_kuliah')
       .update({
         hari: targetDay,
+        status_pindah: 'Pindah Jadwal',
         hari_asal: fromDay,
-        status: 'Pindah Jadwal',
+        jam_mulai_asal: draggedSchedule.jam_mulai_asal || null,
+        jam_selesai_asal: draggedSchedule.jam_selesai_asal || null,
         moved_at: movedAtIso
       })
       .eq('id', movingId);
@@ -296,7 +384,11 @@ export default function JadwalKelas({ userRole }) {
       tipe_jadwal: viewMode,
       tanggal_ujian: '',
       sistem_ujian: 'Closed Book',
-      hari_asal: null
+      status_pindah: 'Normal',
+      hari_asal: null,
+      jam_mulai_asal: null,
+      jam_selesai_asal: null,
+      moved_at: null
     });
     setIsEditing(false);
   };
@@ -309,11 +401,73 @@ export default function JadwalKelas({ userRole }) {
       tanggal_ujian: s.tanggal_ujian || '',
       jam_mulai: s.jam_mulai?.slice(0, 5) || '',
       jam_selesai: s.jam_selesai?.slice(0, 5) || '',
+      status_pindah: s.status_pindah || 'Normal',
       tipe_jadwal: s.tipe_jadwal || 'Reguler',
       sistem_ujian: s.sistem_ujian || 'Closed Book',
-      hari_asal: s.hari_asal || null
+      hari_asal: s.hari_asal || null,
+      jam_mulai_asal: s.jam_mulai_asal || null,
+      jam_selesai_asal: s.jam_selesai_asal || null,
+      moved_at: s.moved_at || null,
+      original_hari: s.hari,
+      original_jam_mulai: formatTime(s.jam_mulai),
+      original_jam_selesai: formatTime(s.jam_selesai),
+      original_status_pindah: s.status_pindah || 'Normal',
+      original_meeting_link: s.meeting_link || null
     });
     setIsEditing(true);
+  };
+
+  const handleMovementStatusChange = (status) => {
+    setFormData((previous) => {
+      if (status !== 'Normal' || previous.status_pindah === 'Normal') {
+        return { ...previous, status_pindah: status };
+      }
+
+      return {
+        ...previous,
+        status_pindah: 'Normal',
+        hari: previous.status_pindah === 'Pindah Jadwal' && previous.hari_asal
+          ? previous.hari_asal
+          : previous.hari,
+        jam_mulai: previous.jam_mulai_asal
+          ? formatTime(previous.jam_mulai_asal)
+          : previous.jam_mulai,
+        jam_selesai: previous.jam_selesai_asal
+          ? formatTime(previous.jam_selesai_asal)
+          : previous.jam_selesai,
+        hari_asal: null,
+        jam_mulai_asal: null,
+        jam_selesai_asal: null,
+        moved_at: null
+      };
+    });
+  };
+
+  const handleExecutionStatusChange = async (schedule, status) => {
+    if (isGuest) {
+      warnGuestReadOnly();
+      return;
+    }
+
+    const meetingLink = status === 'Online' ? (schedule.meeting_link || null) : null;
+    const { error } = await supabase
+      .from('jadwal_kuliah')
+      .update({ status, meeting_link: meetingLink })
+      .eq('id', schedule.id);
+
+    if (error) {
+      console.error('Gagal mengubah status pelaksanaan:', error);
+      alert('Gagal mengubah status pelaksanaan jadwal.');
+      return;
+    }
+
+    setSchedules((previous) => previous.map((item) =>
+      item.id === schedule.id ? { ...item, status, meeting_link: meetingLink } : item
+    ));
+    setFormData((previous) => previous.id === schedule.id
+      ? { ...previous, status, meeting_link: meetingLink, original_meeting_link: meetingLink }
+      : previous
+    );
   };
 
   const handleDeleteSchedule = async (schedule) => {
@@ -367,12 +521,14 @@ export default function JadwalKelas({ userRole }) {
     switch (status) {
       case 'Online': return 'bg-blue-400 text-black';
       case 'Offline': return 'bg-green-400 text-black';
-      case 'Pindah Jam': return 'bg-yellow-400 text-black';
-      case 'Pindah Jadwal': return 'bg-orange-400 text-black';
       case 'Dibatalkan': return 'bg-red-500 text-white';
       default: return 'bg-gray-300 text-black';
     }
   };
+
+  const getMovementBadge = (status) => (
+    status === 'Pindah Jadwal' ? 'bg-orange-300 text-black' : 'bg-yellow-300 text-black'
+  );
 
   const getSistemUjianBadge = (sistem) => {
     switch (sistem) {
@@ -393,7 +549,7 @@ export default function JadwalKelas({ userRole }) {
 
   return (
     <>
-      <div className={`px-3 sm:px-6 ${userRole === 'admin' ? 'pb-6' : 'pb-24'} mt-6 sm:mt-8`}>
+      <div className={`px-3 sm:px-6 ${isAdmin ? 'pb-6' : 'pb-24'} mt-6 sm:mt-8`}>
         {/* TABS TIPE JADWAL */}
         <div className="flex flex-wrap gap-2 mb-4 justify-center sm:justify-start">
           {['Reguler', 'UTS', 'UAS'].map((mode) => (
@@ -432,7 +588,7 @@ export default function JadwalKelas({ userRole }) {
           </div>
 
           {/* FORM INPUT ADMIN */}
-          {userRole === 'admin' && (
+          {isAdmin && (
             <div className="bg-gray-100 border-b-4 border-black p-4 md:p-6">
               <div className="flex items-center justify-between mb-4 border-b-2 border-black pb-2">
                 <h3 className="text-black text-sm sm:text-base font-black uppercase flex items-center gap-2">
@@ -579,20 +735,33 @@ export default function JadwalKelas({ userRole }) {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[10px] font-black uppercase mb-1">Status:</label>
-                    <select
-                      className={inputStyles}
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    >
-                      <option value="Offline">OFFLINE</option>
-                      <option value="Online">ONLINE</option>
-                      <option value="Pindah Jam">PINDAH JAM</option>
-                      <option value="Pindah Jadwal">PINDAH JADWAL</option>
-                      <option value="Dibatalkan">DIBATALKAN</option>
-                    </select>
-                  </div>
+                  {isEditing ? (
+                    <div>
+                      <label className="block text-[10px] font-black uppercase mb-1">Status Perpindahan:</label>
+                      <select
+                        className={inputStyles}
+                        value={formData.status_pindah || 'Normal'}
+                        onChange={(e) => handleMovementStatusChange(e.target.value)}
+                      >
+                        <option value="Normal">NORMAL</option>
+                        <option value="Pindah Jam">PINDAH JAM</option>
+                        <option value="Pindah Jadwal">PINDAH JADWAL</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-[10px] font-black uppercase mb-1">Status Pelaksanaan:</label>
+                      <select
+                        className={inputStyles}
+                        value={formData.status}
+                        onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                      >
+                        <option value="Offline">OFFLINE</option>
+                        <option value="Online">ONLINE</option>
+                        <option value="Dibatalkan">DIBATALKAN</option>
+                      </select>
+                    </div>
+                  )}
 
                   {formData.status === 'Online' && (
                     <div className="sm:col-span-2 lg:col-span-3">
@@ -705,9 +874,14 @@ export default function JadwalKelas({ userRole }) {
                                     <span className={`px-2 py-0.5 border border-black font-black text-[10px] uppercase shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] ${getStatusBadge(s.status)}`}>
                                       {s.status?.toUpperCase() || 'OFFLINE'}
                                     </span>
-                                    {s.status === 'Pindah Jadwal' && s.hari_asal && (
-                                      <span className="flex items-center gap-1 bg-orange-100 border border-black px-2 py-0.5 text-[10px] font-black uppercase text-black shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
-                                        {s.hari_asal} <ArrowRight size={11} strokeWidth={3} /> {s.hari}
+                                    {s.status_pindah === 'Pindah Jam' && (
+                                      <span className={`flex items-center gap-1 border border-black px-2 py-0.5 text-[10px] font-black uppercase shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] ${getMovementBadge(s.status_pindah)}`}>
+                                        PINDAH JAM {s.jam_mulai_asal && s.jam_selesai_asal && `(${formatTime(s.jam_mulai_asal)}–${formatTime(s.jam_selesai_asal)})`}
+                                      </span>
+                                    )}
+                                    {s.status_pindah === 'Pindah Jadwal' && (
+                                      <span className={`flex items-center gap-1 border border-black px-2 py-0.5 text-[10px] font-black uppercase shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] ${getMovementBadge(s.status_pindah)}`}>
+                                        PINDAH JADWAL {s.hari_asal && <>{s.hari_asal} <ArrowRight size={11} strokeWidth={3} /></>}
                                       </span>
                                     )}
                                     {viewMode !== 'Reguler' && s.sistem_ujian && (
@@ -767,8 +941,18 @@ export default function JadwalKelas({ userRole }) {
                                   <span>{s.jam_mulai} - {s.jam_selesai} WIB</span>
                                 </div>
 
-                                {userRole === 'admin' && (
+                                {isAdmin && (
                                   <div className="flex gap-1.5">
+                                    <select
+                                      aria-label={`Status pelaksanaan ${s.mata_kuliah}`}
+                                      value={s.status || 'Offline'}
+                                      onChange={(e) => handleExecutionStatusChange(s, e.target.value)}
+                                      className="border-2 border-black bg-white px-2 text-[10px] font-black uppercase"
+                                    >
+                                      <option value="Offline">OFFLINE</option>
+                                      <option value="Online">ONLINE</option>
+                                      <option value="Dibatalkan">DIBATALKAN</option>
+                                    </select>
                                     <button
                                       onClick={() => handleEdit(s)}
                                       className="bg-blue-400 hover:bg-blue-500 p-2 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
@@ -808,7 +992,7 @@ export default function JadwalKelas({ userRole }) {
       </div>
 
       {/* MANAJEMEN DOSEN KHUSUS ADMIN DI BAWAH JADWAL KELAS */}
-      {userRole === 'admin' && (
+      {isAdmin && (
         <ManajemenDosen userRole={userRole} onLecturersUpdated={fetchLecturers} />
       )}
     </>

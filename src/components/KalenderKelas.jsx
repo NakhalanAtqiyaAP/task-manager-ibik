@@ -157,11 +157,14 @@ export default function KalenderKelas({ studentId }) {
     switch (status) {
       case 'Online': return 'bg-blue-400 text-black';
       case 'Offline': return 'bg-green-400 text-black';
-      case 'Pindah Jam': return 'bg-yellow-400 text-black';
       case 'Dibatalkan': return 'bg-red-500 text-white';
       default: return 'bg-gray-300 text-black';
     }
   };
+
+  const getMovementBadgeClass = (status) => (
+    status === 'Pindah Jadwal' ? 'bg-orange-300 text-black' : 'bg-yellow-300 text-black'
+  );
 
   return (
     <div className="px-3 sm:px-6 pb-24 mt-8">
@@ -390,9 +393,23 @@ export default function KalenderKelas({ studentId }) {
                       >
                         <div className="flex justify-between items-start gap-2">
                           <h5 className="font-black text-sm uppercase">{s.mata_kuliah}</h5>
-                          <span className={`px-2 py-0.5 text-[9px] font-black border border-black uppercase ${getStatusBadgeClass(s.status)}`}>
-                            {s.status || 'OFFLINE'}
-                          </span>
+                          <div className="flex flex-wrap justify-end gap-1">
+                            <span className={`px-2 py-0.5 text-[9px] font-black border border-black uppercase ${getStatusBadgeClass(s.status)}`}>
+                              {s.status || 'OFFLINE'}
+                            </span>
+                            {s.status_pindah === 'Pindah Jam' && (
+                              <span className={`px-2 py-0.5 text-[9px] font-black border border-black uppercase ${getMovementBadgeClass(s.status_pindah)}`}>
+                                PINDAH JAM{s.jam_mulai_asal && s.jam_selesai_asal
+                                  ? ` (${s.jam_mulai_asal.slice(0, 5)}-${s.jam_selesai_asal.slice(0, 5)})`
+                                  : ''}
+                              </span>
+                            )}
+                            {s.status_pindah === 'Pindah Jadwal' && (
+                              <span className={`px-2 py-0.5 text-[9px] font-black border border-black uppercase ${getMovementBadgeClass(s.status_pindah)}`}>
+                                PINDAH JADWAL{s.hari_asal ? ` (${s.hari_asal})` : ''}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-gray-700">
