@@ -54,7 +54,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
           >
             <div className="bg-purple-600 text-white p-6 border-b-8 border-black flex justify-between items-center gap-4 shrink-0">
               <h2 className="text-lg sm:text-2xl md:text-3xl font-black uppercase italic tracking-tighter break-words min-w-0">
-                // {title}
+                {title}
               </h2>
               <button 
                 onClick={onClose} 
