@@ -7,7 +7,7 @@ const Footer = ({user}) => {
   const currentYear = new Date().getFullYear();
 
   const handleContactAdmin = () => {
-    const phoneNumber = "62885715383055"; 
+    const phoneNumber = "6285715383055"; 
     const message = encodeURIComponent("Halo Admin TI-25-KA, saya butuh bantuan terkait sistem.");
     window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
   };
