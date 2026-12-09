@@ -82,25 +82,13 @@ export default function JadwalKelas({ userRole }) {
   async function fetchLecturers() {
     const { data, error } = await supabase
       .from('lecturers')
-      .select('id, nama, mata_kuliah, status')
+      .select('id, nama, status')
       .neq('status', 'tidak_aktif')
       .order('nama', { ascending: true });
 
     if (error) console.error('Error fetching lecturers:', error);
     setLecturers(data || []);
   }
-
-  const findLecturersByCourse = (courseName) => {
-    if (!courseName) return [];
-    const target = courseName.toLowerCase().trim();
-    return lecturers.filter((lec) =>
-      (lec.mata_kuliah || '')
-        .split(',')
-        .map((c) => c.toLowerCase().trim())
-        .filter(Boolean)
-        .includes(target)
-    );
-  };
 
   async function fetchMataKuliahBySemester(targetSemester) {
     let query = supabase
@@ -143,11 +131,15 @@ export default function JadwalKelas({ userRole }) {
   }
 
   const handleCourseSelect = (selectedCourseName) => {
-    const matched = findLecturersByCourse(selectedCourseName);
+    const existingWithDosen = schedules.find(
+      (s) =>
+        s.mata_kuliah?.toLowerCase().trim() === selectedCourseName.toLowerCase().trim() &&
+        s.dosen
+    );
     setFormData((prev) => ({
       ...prev,
       mata_kuliah: selectedCourseName,
-      dosen: matched.length > 0 ? matched.map((l) => l.nama).join(', ') : ''
+      dosen: existingWithDosen?.dosen || prev.dosen || ''
     }));
   };
 
@@ -162,7 +154,7 @@ export default function JadwalKelas({ userRole }) {
     }
   };
 
-async function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const payload = {
       ...formData,
@@ -293,12 +285,11 @@ async function handleSubmit(e) {
   };
 
   const handleEdit = (s) => {
-    const matched = findLecturersByCourse(s.mata_kuliah);
-    const defaultLecturer = matched.length > 0 ? matched.map((l) => l.nama).join(', ') : '';
     setFormData({
       ...s,
-      dosen: s.dosen || defaultLecturer,
+      dosen: s.dosen || '',
       meeting_link: s.meeting_link || '',
+      tanggal_ujian: s.tanggal_ujian || '',
       jam_mulai: s.jam_mulai?.slice(0, 5) || '',
       jam_selesai: s.jam_selesai?.slice(0, 5) || '',
       tipe_jadwal: s.tipe_jadwal || 'Reguler',
@@ -436,13 +427,13 @@ async function handleSubmit(e) {
                   {viewMode !== 'Reguler' ? (
                     <div className="sm:col-span-2">
                       <label className="block text-[10px] font-black uppercase mb-1">Tanggal Ujian:</label>
-                   <input
-                    type="date"
-                    className={`${inputStyles} cursor-pointer`}
-                    value={formData.tanggal_ujian || ''}
-                    onChange={(e) => handleDateChange(e.target.value)}
-                    required
-                  />
+                      <input
+                        type="date"
+                        className={`${inputStyles} cursor-pointer`}
+                        value={formData.tanggal_ujian || ''}
+                        onChange={(e) => handleDateChange(e.target.value)}
+                        required
+                      />
                     </div>
                   ) : (
                     <div>
@@ -522,6 +513,7 @@ async function handleSubmit(e) {
                       className={inputStyles}
                       value={formData.dosen || ''}
                       onChange={(e) => setFormData({ ...formData, dosen: e.target.value })}
+                      required
                     >
                       <option value="">-- PILIH DOSEN (DATA DOSEN) --</option>
                       {lecturers.map((lec) => (
@@ -659,12 +651,6 @@ async function handleSubmit(e) {
                       {items.length > 0 ? (
                         items.map((s) => {
                           const isBeingDragged = draggedSchedule?.id === s.id;
-                          const matchedLecturers = findLecturersByCourse(s.mata_kuliah);
-                          const matchedNames = matchedLecturers.map((l) => l.nama).join(', ');
-                          const lecturerDisplayName =
-                            viewMode === 'Reguler'
-                              ? (matchedNames || s.dosen || '—')
-                              : (s.dosen || matchedNames || '—');
 
                           return (
                             <div
@@ -710,7 +696,7 @@ async function handleSubmit(e) {
                                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-gray-700 pt-0.5">
                                     <span className="flex items-center gap-1">
                                       <UserCheck size={14} className="text-black shrink-0" />
-                                      {lecturerDisplayName}
+                                      {s.dosen || '—'}
                                     </span>
                                     <span className="flex items-center gap-1">
                                       <MapPin size={14} className="text-black shrink-0" />
