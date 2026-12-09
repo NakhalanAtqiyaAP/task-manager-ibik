@@ -50,7 +50,6 @@ export default function MataKuliahList() {
     return [...new Set(names)].join(', ');
   };
 
-  // FUNGSI DELETE
   const handleDelete = async (course) => {
     if (isGuest) {
       warnGuestReadOnly();
@@ -71,7 +70,6 @@ export default function MataKuliahList() {
     }
   };
 
-  // FUNGSI OPEN MODAL EDIT
   const openEditModal = (course) => {
     setSelectedCourse(course);
     setEditFormData({
@@ -83,7 +81,6 @@ export default function MataKuliahList() {
     setIsEditModalOpen(true);
   };
 
-  // FUNGSI SAVE EDIT
   const handleUpdate = async (e) => {
     e.preventDefault();
     if (isGuest) {
@@ -121,7 +118,7 @@ export default function MataKuliahList() {
   return (
     <div className="border-4 border-black bg-white shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
       <div className="bg-black text-white p-4 font-black uppercase text-lg flex justify-between items-center">
-        <span>// KURIKULUM_DATA</span>
+        <span>KURIKULUM_DATA</span>
         {loading && <div className="w-4 h-4 border-2 border-white border-t-transparent animate-spin"></div>}
       </div>
 
@@ -166,7 +163,6 @@ export default function MataKuliahList() {
         </table>
       </div>
 
-      {/* MODAL EDIT MATA KULIAH */}
       <AnimatePresence>
         {isEditModalOpen && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
@@ -174,7 +170,7 @@ export default function MataKuliahList() {
             <motion.div initial={{ scale: 0.9, rotate: -1 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white border-8 border-black shadow-[16px_16px_0px_0px_rgba(0,0,0,1)]">
               <div className="bg-green-400 p-4 border-b-8 border-black flex justify-between items-center">
                 <h2 className="font-black uppercase italic tracking-tighter flex items-center gap-2">
-                  <BookOpen size={20} strokeWidth={3} /> // EDIT_COURSE
+                  <BookOpen size={20} strokeWidth={3} /> EDIT_COURSE
                 </h2>
                 <button onClick={() => setIsEditModalOpen(false)} className="bg-white border-4 border-black p-1 hover:bg-red-500 hover:text-white transition-colors">
                   <X size={20} strokeWidth={4} />
@@ -183,21 +179,21 @@ export default function MataKuliahList() {
 
               <form onSubmit={handleUpdate} className="p-6 space-y-4">
                 <div>
-                  <label className="block font-black text-[10px] uppercase mb-1 text-gray-500">// NAMA_MATKUL</label>
+                  <label className="block font-black text-[10px] uppercase mb-1 text-gray-500">NAMA_MATKUL</label>
                   <input required className="w-full border-4 border-black p-3 font-bold focus:bg-green-50 outline-none uppercase" value={editFormData.nama_matkul || ''} onChange={(e) => setEditFormData({...editFormData, nama_matkul: e.target.value})} />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-black text-[10px] uppercase mb-1 text-gray-500">// KODE</label>
+                    <label className="block font-black text-[10px] uppercase mb-1 text-gray-500">KODE</label>
                     <input required className="w-full border-4 border-black p-3 font-bold focus:bg-green-50 outline-none uppercase" value={editFormData.kode_matkul || ''} onChange={(e) => setEditFormData({...editFormData, kode_matkul: e.target.value})} />
                   </div>
                   <div>
-                    <label className="block font-black text-[10px] uppercase mb-1 text-gray-500">// SKS</label>
+                    <label className="block font-black text-[10px] uppercase mb-1 text-gray-500">SKS</label>
                     <input required type="number" className="w-full border-4 border-black p-3 font-bold focus:bg-green-50 outline-none" value={editFormData.sks || ''} onChange={(e) => setEditFormData({...editFormData, sks: e.target.value})} />
                   </div>
                 </div>
                 <div>
-                  <label className="block font-black text-[10px] uppercase mb-1 text-gray-500 flex items-center gap-1"><Layers size={10}/> // SEMESTER_AKTIF</label>
+                  <label className="block font-black text-[10px] uppercase mb-1 text-gray-500 flex items-center gap-1"><Layers size={10}/> SEMESTER_AKTIF</label>
                   <select className="w-full border-4 border-black p-3 font-black focus:bg-green-50 outline-none appearance-none" value={editFormData.semester || 1} onChange={(e) => setEditFormData({...editFormData, semester: e.target.value})}>
                     {[1,2,3,4,5,6,7,8].map(num => <option key={num} value={num}>SEMESTER {num}</option>)}
                   </select>
