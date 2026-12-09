@@ -8,7 +8,7 @@ const Footer = ({user}) => {
 
   const handleContactAdmin = () => {
     const phoneNumber = "6285715383055"; 
-    const message = encodeURIComponent("Halo Admin TI-25-KA, saya butuh bantuan terkait sistem.");
+    const message = encodeURIComponent("Halo Admin, saya butuh bantuan terkait sistem aplikasi TI-25-KA.");
     window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
   };
 
@@ -17,7 +17,7 @@ const Footer = ({user}) => {
     <div className="max-w-7xl mx-auto px-6 py-12 flex flex-col md:flex-row justify-between items-start gap-10">
         <div className="max-w-md">
           <h4 className="font-black uppercase text-3xl mb-4 italic tracking-tighter text-black underline decoration-4 decoration-purple-400">
-            // TI-25-KA
+            TI-25-KA
           </h4>
           <p className="font-bold text-sm text-black leading-relaxed border-l-4 border-black pl-4">
            Website TI-25-KA akan hadir karena kesolidan setiap membernya dan website ini terlahir dari permasalahan hingga pada akhirnya permasalahan itu menjadi website ini'(ngerti kan?)'.
