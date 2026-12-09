@@ -1,20 +1,24 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  Calendar as CalendarIcon, 
-  Clock, 
-  BookOpen, 
-  CheckCircle2, 
-  X, 
-  MapPin, 
-  UserCheck, 
+import {
+  ChevronLeft,
+  ChevronRight,
+  Calendar as CalendarIcon,
+  Clock,
+  BookOpen,
+  CheckCircle2,
+  X,
+  MapPin,
+  UserCheck,
   RefreshCw,
   AlertCircle,
   AlertTriangle
 } from 'lucide-react';
-import { getStudentCurrentSemester, getSemesterLabel } from '../utilts/semesterHelper';
+import {
+  getStudentStartYear,
+  getStudentCurrentSemester,
+  getSemesterLabel
+} from '../utilts/semesterHelper';
 
 const daysOfWeek = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const monthNames = [
@@ -27,37 +31,60 @@ export default function KalenderKelas({ studentId, student = null }) {
   const [schedules, setSchedules] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [selectedDay, setSelectedDay] = useState(null); // Modal detail hari
+  const [selectedDay, setSelectedDay] = useState(null);
+
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const startYear = getStudentStartYear(student);
+  const isBeforeEnrollment = year < startYear || (year === startYear && month + 1 < 8);
+  const viewedSemester = getStudentCurrentSemester(student, currentDate);
+  const semesterDisplayLabel = isBeforeEnrollment
+    ? 'Pra-Perkuliahan'
+    : getSemesterLabel(student, currentDate);
 
   useEffect(() => {
     fetchCalendarData();
-  }, [studentId, currentDate.getMonth(), currentDate.getFullYear()]);
+  }, [
+    studentId,
+    student?.start_year,
+    student?.tahun_masuk,
+    student?.angkatan,
+    student?.kelas,
+    student?.class_name,
+    year,
+    month
+  ]);
 
-  
-const fetchCalendarData = async () => {
+  const fetchCalendarData = async () => {
     setLoading(true);
     try {
-      const activeSemester = getStudentCurrentSemester(student);
+      // 1. Fetch Jadwal Kuliah sesuai semester dari bulan yang sedang dilihat
+      if (isBeforeEnrollment) {
+        setSchedules([]);
+      } else {
+        const { data: scheduleData, error: schedErr } = await supabase
+          .from('jadwal_kuliah')
+          .select('*')
+          .eq('semester', viewedSemester)
+          .order('jam_mulai', { ascending: true });
 
-      // 1. Fetch Jadwal Kuliah Mingguan sesuai semester aktif
-      const { data: scheduleData, error: schedErr } = await supabase
-        .from('jadwal_kuliah')
-        .select('*')
-        .eq('semester', activeSemester)
-        .order('jam_mulai', { ascending: true });
-
-      if (schedErr) console.error('Error fetching schedules:', schedErr);
-      else setSchedules(scheduleData || []);
+        if (schedErr) {
+          console.error('Error fetching schedules:', schedErr);
+          setSchedules([]);
+        } else {
+          // Jangan fallback ke semester aktif sekarang jika data semester tujuan masih kosong
+          setSchedules(scheduleData || []);
+        }
+      }
 
       // 2. Fetch Tugas Mahasiswa (Aktif & Terlewat)
       if (studentId) {
         const nowIso = new Date().toISOString();
 
-        // A. Fetch tugas aktif dari student_tasks
         const { data: activeTaskData, error: taskErr } = await supabase
           .from('student_tasks')
           .select(`
-            id, deadline, is_completed, 
+            id, deadline, is_completed,
             tasks (
               id, judul, deskripsi, materi,
               courses ( mata_kuliah ( nama_matkul ) )
@@ -67,7 +94,6 @@ const fetchCalendarData = async () => {
 
         if (taskErr) console.error('Error fetching active tasks:', taskErr);
 
-        // B. Fetch tugas yang sudah masuk riwayat dari histories_task
         const { data: historyTaskData, error: histErr } = await supabase
           .from('histories_task')
           .select(`
@@ -81,7 +107,6 @@ const fetchCalendarData = async () => {
 
         if (histErr) console.error('Error fetching history tasks:', histErr);
 
-        // Format & Normalisasi Tugas Aktif
         const formattedActiveTasks = (activeTaskData || []).map((t) => {
           const isOverdue = !t.is_completed && new Date(t.deadline) < new Date();
           return {
@@ -97,7 +122,6 @@ const fetchCalendarData = async () => {
           };
         });
 
-        // Format & Normalisasi Tugas Riwayat (Termasuk yang Overdue dari riwayat)
         const formattedHistoryTasks = (historyTaskData || []).map((h) => {
           const isOverdue = h.status === 'OVERDUE';
           return {
@@ -113,28 +137,34 @@ const fetchCalendarData = async () => {
           };
         });
 
-        // Gabungkan seluruh tugas
         setTasks([...formattedActiveTasks, ...formattedHistoryTasks]);
       }
     } catch (err) {
-          console.error('Failed to load calendar data:', err);
-        } finally {
-          setLoading(false);
-        }
-      };
-
-  // Helper tanggal
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
+      console.error('Failed to load calendar data:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const firstDayOfMonth = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
-  const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
-  const goToToday = () => setCurrentDate(new Date());
+  const prevMonth = () => {
+    setSelectedDay(null);
+    setCurrentDate(new Date(year, month - 1, 1));
+  };
 
-const getItemsForDate = (dayNumber) => {
+  const nextMonth = () => {
+    setSelectedDay(null);
+    setCurrentDate(new Date(year, month + 1, 1));
+  };
+
+  const goToToday = () => {
+    setSelectedDay(null);
+    setCurrentDate(new Date());
+  };
+
+  const getItemsForDate = (dayNumber) => {
     const targetDate = new Date(year, month, dayNumber);
     const dayName = daysOfWeek[targetDate.getDay()];
     const dateString = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
@@ -175,7 +205,7 @@ const getItemsForDate = (dayNumber) => {
   return (
     <div className="px-3 sm:px-6 pb-24 mt-8">
       <div id="kalender" className="scroll-reveal border-3 sm:border-4 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] md:shadow-[10px_10px_0px_0px_rgba(0,0,0,1)] relative z-10">
-        
+
         {/* HEADER KALENDER */}
         <div className="bg-black text-white p-4 md:p-6 font-black uppercase">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-gray-800 pb-4 mb-4 gap-4">
@@ -248,6 +278,13 @@ const getItemsForDate = (dayNumber) => {
           <span className="text-[10px] text-gray-700 font-mono">KLIK TANGGAL UNTUK RINCIAN</span>
         </div>
 
+        {/* INFO SEMESTER TANPA DATA JADWAL */}
+        {!loading && schedules.length === 0 && (
+          <div className="bg-yellow-100 border-b-4 border-black px-4 py-2 text-[11px] font-black uppercase text-black text-center">
+            Belum ada data jadwal mata kuliah untuk {semesterDisplayLabel}.
+          </div>
+        )}
+
         {/* HEADER HARI GRID */}
         <div className="grid grid-cols-7 bg-black text-white text-center font-black text-[10px] sm:text-xs uppercase border-b-4 border-black">
           {daysOfWeek.map((d, i) => (
@@ -259,17 +296,15 @@ const getItemsForDate = (dayNumber) => {
 
         {/* GRID KALENDER */}
         <div className="grid grid-cols-7 bg-gray-200 gap-px border-b-4 border-black">
-          {/* Muka kosong bulan sebelumnya */}
           {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
             <div key={`empty-${idx}`} className="bg-gray-100 min-h-[80px] sm:min-h-[110px] p-1 opacity-40"></div>
           ))}
 
-          {/* Tanggal bulan aktif */}
           {Array.from({ length: daysInMonth }).map((_, idx) => {
             const dayNum = idx + 1;
             const { daySchedules, dayTasks, targetDate } = getItemsForDate(dayNum);
-            
-            const isToday = 
+
+            const isToday =
               new Date().getDate() === dayNum &&
               new Date().getMonth() === month &&
               new Date().getFullYear() === year;
@@ -284,11 +319,10 @@ const getItemsForDate = (dayNumber) => {
                   isToday ? 'bg-green-100 ring-2 ring-black ring-inset' : ''
                 }`}
               >
-                {/* NOMOR TANGGAL */}
                 <div className="flex justify-between items-center mb-1">
                   <span className={`text-xs sm:text-sm font-black px-1.5 py-0.5 ${
-                    isToday 
-                      ? 'bg-black text-green-400 shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]' 
+                    isToday
+                      ? 'bg-black text-green-400 shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]'
                       : 'text-black'
                   }`}>
                     {dayNum}
@@ -300,9 +334,7 @@ const getItemsForDate = (dayNumber) => {
                   )}
                 </div>
 
-                {/* INDIKATOR KONTEN */}
                 <div className="space-y-1 flex-1 overflow-hidden">
-                  {/* Badge Jadwal */}
                   {daySchedules.slice(0, 2).map((s) => (
                     <div
                       key={`sched-${s.id}`}
@@ -315,17 +347,13 @@ const getItemsForDate = (dayNumber) => {
                     </div>
                   ))}
 
-                  {/* Badge Tugas (Selesai, Aktif, & Terlewat) */}
                   {dayTasks.slice(0, 2).map((t) => {
                     let taskBadgeClass = 'bg-purple-300 text-black';
-                    // let taskIcon = '📋';
 
                     if (t.is_completed) {
                       taskBadgeClass = 'bg-green-300 line-through text-gray-700';
-                      // taskIcon = '✅';
                     } else if (t.is_overdue) {
                       taskBadgeClass = 'bg-red-500 text-white font-black';
-                      // taskIcon = '🚨';
                     }
 
                     return (
@@ -333,14 +361,11 @@ const getItemsForDate = (dayNumber) => {
                         key={`task-${t.id}`}
                         className={`border border-black px-1 py-0.5 text-[8px] sm:text-[10px] uppercase truncate shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] flex items-center justify-between ${taskBadgeClass}`}
                       >
-                        <span className="truncate">
-                          {/* // {taskIcon}  */}
-                          {t.judul}</span>
+                        <span className="truncate">{t.judul}</span>
                       </div>
                     );
                   })}
 
-                  {/* Sisa Item Jika Lebih dari 4 */}
                   {totalItems > 4 && (
                     <div className="text-[8px] sm:text-[9px] font-black text-gray-600 uppercase text-center bg-gray-200 border border-black py-0.5">
                       +{totalItems - 4} LAINNYA
@@ -353,9 +378,9 @@ const getItemsForDate = (dayNumber) => {
         </div>
 
         {/* FOOTER */}
-       <div className="bg-black text-white p-3 border-t-4 border-black flex justify-between items-center text-xs font-black uppercase">
+        <div className="bg-black text-white p-3 border-t-4 border-black flex justify-between items-center text-xs font-black uppercase">
           <span>BULAN: {monthNames[month]} {year}</span>
-          <span className="text-green-400">{getSemesterLabel(student)}</span>
+          <span className="text-green-400">{semesterDisplayLabel}</span>
         </div>
 
       </div>
@@ -364,11 +389,13 @@ const getItemsForDate = (dayNumber) => {
       {selectedDay && (
         <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-3 backdrop-blur-sm">
           <div className="bg-white border-4 border-black shadow-[10px_10px_0px_0px_rgba(0,0,0,1)] w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            
+
             {/* MODAL HEADER */}
             <div className="bg-black text-white p-4 flex justify-between items-center border-b-4 border-black sticky top-0 z-10">
               <div>
-                <span className="text-xs text-green-400 font-mono uppercase block">AGENDA TANGGAL</span>
+                <span className="text-xs text-green-400 font-mono uppercase block">
+                  AGENDA TANGGAL • {semesterDisplayLabel}
+                </span>
                 <h3 className="text-base sm:text-lg font-black uppercase">
                   {selectedDay.dayNum} {monthNames[month]} {year} ({daysOfWeek[selectedDay.targetDate.getDay()]})
                 </h3>
@@ -383,7 +410,7 @@ const getItemsForDate = (dayNumber) => {
 
             {/* MODAL BODY */}
             <div className="p-4 sm:p-6 space-y-6">
-              
+
               {/* SECTION JADWAL KULIAH */}
               <div>
                 <div className="flex items-center gap-2 border-b-2 border-black pb-2 mb-3 bg-blue-100 p-2">
@@ -437,7 +464,9 @@ const getItemsForDate = (dayNumber) => {
                   </div>
                 ) : (
                   <p className="text-xs font-black text-gray-500 uppercase italic bg-gray-50 p-3 border border-dashed border-gray-400 text-center">
-                    Tidak ada jadwal kuliah rutin di hari ini.
+                    {schedules.length === 0
+                      ? `Belum ada data jadwal mata kuliah untuk ${semesterDisplayLabel}.`
+                      : 'Tidak ada jadwal kuliah rutin di hari ini.'}
                   </p>
                 )}
               </div>
@@ -493,7 +522,7 @@ const getItemsForDate = (dayNumber) => {
                               {t.deskripsi}
                             </p>
                           )}
-                          
+
                           <div className="text-right text-[10px] font-mono font-bold text-gray-600">
                             Jam Deadline: {new Date(t.deadline).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
                           </div>
@@ -519,10 +548,6 @@ const getItemsForDate = (dayNumber) => {
                 TUTUP
               </button>
             </div>
-            <div className="bg-black text-white p-3 border-t-4 border-black flex justify-between items-center text-xs font-black uppercase">
-          <span>BULAN: {monthNames[month]} {year}</span>
-          <span className="text-green-400">{getSemesterLabel(student)}</span>
-        </div>
 
           </div>
         </div>
