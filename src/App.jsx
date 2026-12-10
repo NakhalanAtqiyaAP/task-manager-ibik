@@ -169,7 +169,7 @@ export default function App() {
   if (isCheckingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-purple-900">
-        <div className="font-black text-green-400 uppercase text-2xl animate-pulse">Memvalidasi Akses...</div>
+        <div className="font-black text-green-400 uppercase text-2xl animate-pulse">Loading...</div>
       </div>
     );
   }
