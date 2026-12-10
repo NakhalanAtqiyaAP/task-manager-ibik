@@ -295,9 +295,9 @@ export default function LeaderboardPage({ studentId }) {
 
         {/* LOADING STATE */}
         {loading && (
-          <div className="bg-gray-100 border-4 border-black p-6 sm:p-8 text-center font-black uppercase text-base sm:text-xl animate-pulse">
-            MEMUAT DATA...
-          </div>
+          <div className="text-green-400 flex h-64 items-center justify-center font-black uppercase text-lg sm:text-2xl animate-pulse text-center p-4">
+        LOADING...
+      </div>
         )}
 
         {!loading && leaders.length === 0 && (
