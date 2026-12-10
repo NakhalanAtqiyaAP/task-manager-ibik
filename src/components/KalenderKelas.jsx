@@ -435,14 +435,14 @@ export default function KalenderKelas({ studentId, student = null }) {
                             </span>
                             {s.status_pindah === 'Pindah Jam' && (
                               <span className={`px-2 py-0.5 text-[9px] font-black border border-black uppercase ${getMovementBadgeClass(s.status_pindah)}`}>
-                                PINDAH JAM{s.jam_mulai_asal && s.jam_selesai_asal
+                                PINDAH JAM DARI{s.jam_mulai_asal && s.jam_selesai_asal
                                   ? ` (${s.jam_mulai_asal.slice(0, 5)}-${s.jam_selesai_asal.slice(0, 5)})`
                                   : ''}
                               </span>
                             )}
                             {s.status_pindah === 'Pindah Jadwal' && (
                               <span className={`px-2 py-0.5 text-[9px] font-black border border-black uppercase ${getMovementBadgeClass(s.status_pindah)}`}>
-                                PINDAH JADWAL{s.hari_asal ? ` (${s.hari_asal})` : ''}
+                                PINDAH JADWAL DARI{s.hari_asal ? ` (${s.hari_asal})` : ''}
                               </span>
                             )}
                           </div>
