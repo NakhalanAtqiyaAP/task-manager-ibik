@@ -105,7 +105,10 @@ export default function GalleryPage({ user }) {
     }
   };
 
-  if (loading) return <div className="text-center p-10 font-black text-green-400 animate-pulse">MEMUAT GALLERY...</div>;
+  if (loading) return 
+   <div className="text-green-400 flex h-64 items-center justify-center font-black uppercase text-lg sm:text-2xl animate-pulse text-center p-4">
+        LOADING...
+      </div>;
 
   return (
     <>
