@@ -60,7 +60,7 @@ export default function Login() {
       <div className="min-h-screen flex items-center justify-center bg-purple-900 p-4 font-sans relative bg-blueprint">
         <div className="bg-white border-8 border-black p-8 max-w-md w-full shadow-[16px_16px_0px_0px_rgba(0,0,0,1)] relative z-10">
           <h1 className="text-4xl font-black uppercase mb-6 italic underline flex items-center gap-2">
-            <LogIn size={32} strokeWidth={3} /> AUTH_GATE
+            <LogIn size={32} strokeWidth={3} /> AUTH GATE
           </h1>
 
           <form onSubmit={handleManualLogin} className="space-y-4">
@@ -107,7 +107,7 @@ export default function Login() {
 
           <div className="relative my-8">
             <div className="absolute inset-0 flex items-center"><span className="w-full border-t-4 border-black"></span></div>
-            <div className="relative flex justify-center text-xs uppercase"><span className="bg-white px-2 font-black italic">OR_OAUTH</span></div>
+            <div className="relative flex justify-center text-xs uppercase"><span className="bg-white px-2 font-black italic">OR OAUTH</span></div>
           </div>
 
           <button
