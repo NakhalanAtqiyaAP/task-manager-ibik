@@ -82,7 +82,7 @@ export default function MemberPage() {
   if (loading) {
     return (
       <div className="text-green-400 flex h-64 items-center justify-center font-black uppercase text-lg sm:text-2xl animate-pulse text-center p-4">
-        MEMUAT DATABASE SQUAD...
+        LOADING...
       </div>
     );
   }

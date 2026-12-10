@@ -140,7 +140,7 @@ export default function Login() {
               <div className="h-full bg-green-500 animate-progress"></div>
             </div>
             <div className="flex justify-between mt-2">
-              <p className="text-[10px] text-gray-500 animate-pulse uppercase">Loading_to_website...</p>
+              <p className="text-[10px] text-gray-500 animate-pulse uppercase">Loading to website...</p>
               <p className="text-[10px] text-green-500 font-bold uppercase">Ready</p>
             </div>
           </div>
