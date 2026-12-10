@@ -147,7 +147,7 @@ export default function Hero({ taskCount = 0, loading = false, user = null, type
              </h3>
              <p className="font-bold text-gray-400 text-lg sm:text-xl mt-2 relative z-10 leading-tight">
                {loading ? (
-                 <span className="animate-pulse italic">Memuat data...</span>
+                 <span className="animate-pulse italic">Loading...</span>
                ) : taskCount > 0 ? (
                  <span className="text-green-400">{taskCount} tugas sedang aktif</span>
                ) : (
