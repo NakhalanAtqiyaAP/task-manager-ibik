@@ -22,7 +22,7 @@ import {
   getStudentCurrentSemester,
   getSemesterLabel
 } from '../utilts/semesterHelper';
-import FormAbsensiModal from './FormAbsensiModal';
+import FormAbsensiModal from './Form/FormAbsensi';
 
 const daysOfWeek = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const monthNames = [
