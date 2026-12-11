@@ -789,9 +789,9 @@ export default function KalenderKelas({ studentId, student = null }) {
                                 {myBadge.shortLabel}
                               </span>
                             )}
-                            <span className="hidden sm:inline-block bg-gray-100 border border-black px-1 text-[7px] font-black text-black shrink-0">
+                            {/* <span className="hidden sm:inline-block bg-gray-100 border border-black px-1 text-[7px] font-black text-black shrink-0">
                               {summary.counts.Hadir}/{summary.total} H
-                            </span>
+                            </span> */}
                           </div>
                         )}
                       </div>
