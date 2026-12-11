@@ -674,7 +674,7 @@ export default function KalenderKelas({ studentId, student = null }) {
               Alpa / Terlewat
             </span>
           </div>
-          <span className="text-[10px] text-gray-700 font-mono">KLIK MATKUL AKTIF UNTUK ABSEN • KLIK TANGGAL UNTUK REKAP</span>
+          <span className="text-[10px] text-gray-700 font-mono">KLIK MATKUL AKTIF UNTUK ABSEN & TUGAS</span>
         </div>
 
         {/* INFO SEMESTER TANPA DATA JADWAL */}
