@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import {
   ChevronLeft,
@@ -30,6 +30,22 @@ const monthNames = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
+function timeStringToMinutes(timeStr) {
+  if (!timeStr) return null;
+  const parts = String(timeStr).trim().split(':');
+  const hours = parseInt(parts[0], 10);
+  const minutes = parseInt(parts[1], 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+function getNowWibParts() {
+  const wibDate = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
+  const todayDateStr = `${wibDate.getFullYear()}-${String(wibDate.getMonth() + 1).padStart(2, '0')}-${String(wibDate.getDate()).padStart(2, '0')}`;
+  const nowMinutes = wibDate.getHours() * 60 + wibDate.getMinutes();
+  return { todayDateStr, nowMinutes };
+}
+
 export default function KalenderKelas({ studentId, student = null }) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [schedules, setSchedules] = useState([]);
@@ -39,6 +55,10 @@ export default function KalenderKelas({ studentId, student = null }) {
   const [loading, setLoading] = useState(false);
   const [selectedDayNum, setSelectedDayNum] = useState(null);
   const [activeAttendanceForm, setActiveAttendanceForm] = useState(null);
+  const [attendanceNotice, setAttendanceNotice] = useState('');
+  const [checkingScheduleId, setCheckingScheduleId] = useState(null);
+  const [, setNowTick] = useState(0);
+  const noticeTimeoutRef = useRef(null);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -48,6 +68,16 @@ export default function KalenderKelas({ studentId, student = null }) {
   const semesterDisplayLabel = isBeforeEnrollment
     ? 'Pra-Perkuliahan'
     : getSemesterLabel(student, currentDate);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNowTick((prev) => prev + 1);
+    }, 30000);
+    return () => {
+      clearInterval(interval);
+      if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     fetchCalendarData();
@@ -61,6 +91,14 @@ export default function KalenderKelas({ studentId, student = null }) {
     year,
     month
   ]);
+
+  const showAttendanceNotice = (message) => {
+    setAttendanceNotice(message);
+    if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
+    noticeTimeoutRef.current = setTimeout(() => {
+      setAttendanceNotice('');
+    }, 4500);
+  };
 
   const fetchCalendarData = async () => {
     setLoading(true);
@@ -229,6 +267,106 @@ export default function KalenderKelas({ studentId, student = null }) {
     setCurrentDate(new Date());
   };
 
+  const getScheduleAttendanceState = (schedule, dateString, matchedSession = null) => {
+    if (schedule?.status === 'Dibatalkan') return 'CANCELLED';
+    if (matchedSession?.status === 'CLOSED') return 'PAST';
+
+    const { todayDateStr, nowMinutes } = getNowWibParts();
+    const startMin = timeStringToMinutes(schedule?.jam_mulai);
+    const endMin = timeStringToMinutes(schedule?.jam_selesai);
+
+    if (dateString < todayDateStr) return 'PAST';
+    if (dateString > todayDateStr) return 'UPCOMING';
+
+    if (startMin !== null && nowMinutes < startMin) return 'UPCOMING';
+    if (endMin !== null && nowMinutes >= endMin) return 'PAST';
+
+    return 'ACTIVE';
+  };
+
+  const handleScheduleClick = async (e, schedule, dateString, matchedSession = null) => {
+    e.stopPropagation();
+
+    const state = getScheduleAttendanceState(schedule, dateString, matchedSession);
+
+    // Jika absensi sudah berlalu atau dibatalkan -> tidak bisa dipencet dan tidak memunculkan modal apa-apa
+    if (state === 'PAST' || state === 'CANCELLED') {
+      return;
+    }
+
+    const jamMulai = schedule?.jam_mulai?.slice(0, 5) || '--:--';
+    const jamSelesai = schedule?.jam_selesai?.slice(0, 5) || '--:--';
+
+    // Jika di luar jadwal / belum dimulai -> beritahu jam belum dimulai
+    if (state === 'UPCOMING') {
+      const { todayDateStr } = getNowWibParts();
+      if (dateString === todayDateStr) {
+        showAttendanceNotice(
+          `Jam mata kuliah ${schedule.mata_kuliah} belum dimulai. Absensi dibuka pukul ${jamMulai} - ${jamSelesai} WIB.`
+        );
+      } else {
+        const [y, m, d] = dateString.split('-').map(Number);
+        const formattedDate = `${d} ${monthNames[m - 1]} ${y}`;
+        showAttendanceNotice(
+          `Jam mata kuliah ${schedule.mata_kuliah} pada ${formattedDate} belum dimulai (${jamMulai} - ${jamSelesai} WIB).`
+        );
+      }
+      return;
+    }
+
+    // Jika jam mata kuliah sudah dimulai dan masih berlangsung -> langsung buka FormAbsensiModal
+    if (matchedSession && matchedSession.status === 'OPEN') {
+      const { myRecord } = getSessionSummary(matchedSession.id);
+      setActiveAttendanceForm({ session: matchedSession, existingRecord: myRecord });
+      return;
+    }
+
+    if (checkingScheduleId === schedule.id) return;
+    setCheckingScheduleId(schedule.id);
+
+    try {
+      const { data: liveSession, error: liveErr } = await supabase
+        .from('attendance_sessions')
+        .select('*')
+        .eq('schedule_id', schedule.id)
+        .eq('attendance_date', dateString)
+        .maybeSingle();
+
+      if (liveErr) {
+        showAttendanceNotice('Gagal memeriksa sesi absensi. Silakan coba lagi.');
+        return;
+      }
+
+      if (!liveSession) {
+        showAttendanceNotice(
+          `Sesi absensi ${schedule.mata_kuliah} sedang disiapkan oleh sistem. Klik Refresh sebentar lagi.`
+        );
+        return;
+      }
+
+      if (liveSession.status !== 'OPEN') {
+        await fetchCalendarData();
+        return;
+      }
+
+      let existingRecord = null;
+      if (studentId) {
+        const { data: rec } = await supabase
+          .from('attendance_records')
+          .select('id, session_id, student_id, status, reason, proof_path, updated_at')
+          .eq('session_id', liveSession.id)
+          .eq('student_id', studentId)
+          .maybeSingle();
+        existingRecord = rec || null;
+      }
+
+      setActiveAttendanceForm({ session: liveSession, existingRecord });
+      fetchCalendarData();
+    } finally {
+      setCheckingScheduleId(null);
+    }
+  };
+
   const getAttendanceBadgeMeta = (status, sessionStatus = 'CLOSED') => {
     switch (status) {
       case 'Hadir':
@@ -332,14 +470,17 @@ export default function KalenderKelas({ studentId, student = null }) {
     status === 'Pindah Jadwal' ? 'bg-orange-300 text-black' : 'bg-yellow-300 text-black'
   );
 
-  const renderSessionAttendanceSection = (session, matchedSchedule = null) => {
+  const renderSessionAttendanceSection = (session, matchedSchedule = null, attendanceState = 'PAST') => {
     const { records, counts, myRecord } = getSessionSummary(session.id);
-    const isSessionOpen = session.status === 'OPEN';
+    const isSessionOpen = session.status === 'OPEN' && attendanceState === 'ACTIVE';
     const isGuest = !studentId || student?.role === 'guest';
     const myBadge = getAttendanceBadgeMeta(myRecord?.status || 'Tidak Ada Kabar', session.status);
 
     return (
-      <div className="mt-2 pt-2 border-t-2 border-dashed border-black space-y-2">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="mt-2 pt-2 border-t-2 border-dashed border-black space-y-2 cursor-default"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`px-2 py-0.5 text-[9px] font-black border border-black uppercase ${
@@ -358,7 +499,10 @@ export default function KalenderKelas({ studentId, student = null }) {
           {isSessionOpen && !isGuest && (
             <button
               type="button"
-              onClick={() => setActiveAttendanceForm({ session, existingRecord: myRecord })}
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveAttendanceForm({ session, existingRecord: myRecord });
+              }}
               className="bg-green-400 hover:bg-green-300 text-black border-2 border-black px-2.5 py-1 text-[10px] font-black uppercase shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0.5 active:translate-y-0.5 flex items-center gap-1"
             >
               <ClipboardCheck size={12} strokeWidth={3} />
@@ -422,6 +566,7 @@ export default function KalenderKelas({ studentId, student = null }) {
                           href={rec.proof_path}
                           target="_blank"
                           rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
                           title="Lihat foto bukti kehadiran"
                           className="bg-blue-200 hover:bg-blue-300 border border-black px-1.5 py-0.5 text-[9px] font-black uppercase flex items-center gap-0.5"
                         >
@@ -529,7 +674,7 @@ export default function KalenderKelas({ studentId, student = null }) {
               Alpa / Terlewat
             </span>
           </div>
-          <span className="text-[10px] text-gray-700 font-mono">KLIK TANGGAL UNTUK RINCIAN & ABSENSI</span>
+          <span className="text-[10px] text-gray-700 font-mono">KLIK MATKUL AKTIF UNTUK ABSEN • KLIK TANGGAL UNTUK REKAP</span>
         </div>
 
         {/* INFO SEMESTER TANPA DATA JADWAL */}
@@ -556,7 +701,7 @@ export default function KalenderKelas({ studentId, student = null }) {
 
           {Array.from({ length: daysInMonth }).map((_, idx) => {
             const dayNum = idx + 1;
-            const { daySchedules, daySessions, dayTasks } = getItemsForDate(dayNum);
+            const { daySchedules, daySessions, dayTasks, dateString } = getItemsForDate(dayNum);
 
             const isToday =
               new Date().getDate() === dayNum &&
@@ -605,19 +750,40 @@ export default function KalenderKelas({ studentId, student = null }) {
                     const myBadge = matchedSession
                       ? getAttendanceBadgeMeta(summary?.myRecord?.status || 'Tidak Ada Kabar', matchedSession.status)
                       : null;
+                    const attendanceState = getScheduleAttendanceState(s, dateString, matchedSession);
+                    const isPastOrCancelled = attendanceState === 'PAST' || attendanceState === 'CANCELLED';
 
                     return (
                       <div key={`sched-${s.id}`} className="space-y-0.5">
-                        <div className="bg-blue-300 border border-black px-1 py-0.5 text-[8px] sm:text-[10px] font-black uppercase truncate shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] flex items-center justify-between">
+                        <div
+                          onClick={(e) => handleScheduleClick(e, s, dateString, matchedSession)}
+                          title={
+                            attendanceState === 'ACTIVE'
+                              ? 'Klik untuk isi absensi'
+                              : attendanceState === 'UPCOMING'
+                                ? 'Jam mata kuliah belum dimulai'
+                                : undefined
+                          }
+                          className={`border border-black px-1 py-0.5 text-[8px] sm:text-[10px] font-black uppercase truncate shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] flex items-center justify-between ${
+                            attendanceState === 'ACTIVE'
+                              ? 'bg-cyan-300 hover:bg-cyan-400 text-black cursor-pointer ring-1 ring-black'
+                              : attendanceState === 'UPCOMING'
+                                ? 'bg-blue-300 hover:bg-blue-400 text-black cursor-pointer'
+                                : 'bg-blue-200 text-gray-700 cursor-default opacity-80'
+                          }`}
+                        >
                           <span className="truncate">{s.mata_kuliah}</span>
-                          <span className="hidden sm:inline text-[7px] bg-white px-0.5 border border-black shrink-0 ml-1">
+                          <span className="hidden sm:inline text-[7px] bg-white px-0.5 border border-black shrink-0 ml-1 text-black">
                             {s.jam_mulai?.slice(0, 5)}
                           </span>
                         </div>
 
                         {/* BADGE ABSENSI MAHASISWA & REKAP KELAS DI KALENDER */}
                         {matchedSession && summary && (
-                          <div className="flex items-center justify-between gap-0.5">
+                          <div
+                            onClick={isPastOrCancelled ? (e) => e.stopPropagation() : undefined}
+                            className={`flex items-center justify-between gap-0.5 ${isPastOrCancelled ? 'cursor-default' : ''}`}
+                          >
                             {myBadge && (
                               <span className={`border border-black px-1 py-0 text-[7px] sm:text-[8px] font-black uppercase truncate ${myBadge.className}`}>
                                 {myBadge.shortLabel}
@@ -636,8 +802,25 @@ export default function KalenderKelas({ studentId, student = null }) {
                   {daySchedules.length === 0 && daySessions.slice(0, 1).map((sess) => {
                     const summary = getSessionSummary(sess.id);
                     const myBadge = getAttendanceBadgeMeta(summary?.myRecord?.status || 'Tidak Ada Kabar', sess.status);
+                    const orphanSchedule = {
+                      id: sess.schedule_id,
+                      mata_kuliah: sess.mata_kuliah,
+                      jam_mulai: sess.jam_mulai,
+                      jam_selesai: sess.jam_selesai,
+                      status: 'Online'
+                    };
+                    const attendanceState = getScheduleAttendanceState(orphanSchedule, dateString, sess);
+
                     return (
-                      <div key={`orphan-sess-${sess.id}`} className="flex items-center justify-between gap-0.5">
+                      <div
+                        key={`orphan-sess-${sess.id}`}
+                        onClick={(e) => handleScheduleClick(e, orphanSchedule, dateString, sess)}
+                        className={`flex items-center justify-between gap-0.5 ${
+                          attendanceState === 'ACTIVE' || attendanceState === 'UPCOMING'
+                            ? 'cursor-pointer'
+                            : 'cursor-default'
+                        }`}
+                      >
                         <span className={`border border-black px-1 py-0 text-[7px] sm:text-[8px] font-black uppercase truncate ${myBadge.className}`}>
                           {myBadge.shortLabel}
                         </span>
@@ -727,11 +910,23 @@ export default function KalenderKelas({ studentId, student = null }) {
                       const matchedSession = selectedDay.daySessions.find(
                         (sess) => String(sess.schedule_id) === String(s.id)
                       );
+                      const attendanceState = getScheduleAttendanceState(
+                        s,
+                        selectedDay.dateString,
+                        matchedSession
+                      );
+                      const isClickableCard =
+                        attendanceState === 'ACTIVE' || attendanceState === 'UPCOMING';
 
                       return (
                         <div
                           key={s.id}
-                          className="border-2 border-black p-3 bg-white shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] space-y-1.5"
+                          onClick={(e) => handleScheduleClick(e, s, selectedDay.dateString, matchedSession)}
+                          className={`border-2 border-black p-3 bg-white shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] space-y-1.5 ${
+                            isClickableCard
+                              ? 'cursor-pointer hover:bg-blue-50 transition-colors'
+                              : 'cursor-default'
+                          }`}
                         >
                           <div className="flex justify-between items-start gap-2">
                             <h5 className="font-black text-sm uppercase">{s.mata_kuliah}</h5>
@@ -767,10 +962,14 @@ export default function KalenderKelas({ studentId, student = null }) {
                           </div>
 
                           {matchedSession ? (
-                            renderSessionAttendanceSection(matchedSession, s)
+                            renderSessionAttendanceSection(matchedSession, s, attendanceState)
                           ) : (
                             <div className="mt-2 pt-2 border-t border-dashed border-gray-300 text-[10px] font-mono text-gray-500">
-                              Belum ada sesi absensi tercatat untuk jadwal pada tanggal ini.
+                              {attendanceState === 'ACTIVE'
+                                ? 'Jam perkuliahan sedang berlangsung. Klik mata kuliah ini untuk mengisi absensi.'
+                                : attendanceState === 'UPCOMING'
+                                  ? 'Jam perkuliahan belum dimulai.'
+                                  : 'Belum ada sesi absensi tercatat untuk jadwal pada tanggal ini.'}
                             </div>
                           )}
                         </div>
@@ -788,15 +987,35 @@ export default function KalenderKelas({ studentId, student = null }) {
                 {/* SESI ABSENSI TAMBAHAN JIKA SCHEDULE ID BERBEDA/TERGESER */}
                 {selectedDay.daySessions
                   .filter((sess) => !selectedDay.daySchedules.some((s) => String(s.id) === String(sess.schedule_id)))
-                  .map((orphanSess) => (
-                    <div
-                      key={`orphan-${orphanSess.id}`}
-                      className="mt-3 border-2 border-black p-3 bg-white shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]"
-                    >
-                      <h5 className="font-black text-sm uppercase">{orphanSess.mata_kuliah}</h5>
-                      {renderSessionAttendanceSection(orphanSess, null)}
-                    </div>
-                  ))}
+                  .map((orphanSess) => {
+                    const orphanSchedule = {
+                      id: orphanSess.schedule_id,
+                      mata_kuliah: orphanSess.mata_kuliah,
+                      jam_mulai: orphanSess.jam_mulai,
+                      jam_selesai: orphanSess.jam_selesai,
+                      status: 'Online'
+                    };
+                    const attendanceState = getScheduleAttendanceState(
+                      orphanSchedule,
+                      selectedDay.dateString,
+                      orphanSess
+                    );
+                    const isClickableCard =
+                      attendanceState === 'ACTIVE' || attendanceState === 'UPCOMING';
+
+                    return (
+                      <div
+                        key={`orphan-${orphanSess.id}`}
+                        onClick={(e) => handleScheduleClick(e, orphanSchedule, selectedDay.dateString, orphanSess)}
+                        className={`mt-3 border-2 border-black p-3 bg-white shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] ${
+                          isClickableCard ? 'cursor-pointer hover:bg-blue-50 transition-colors' : 'cursor-default'
+                        }`}
+                      >
+                        <h5 className="font-black text-sm uppercase">{orphanSess.mata_kuliah}</h5>
+                        {renderSessionAttendanceSection(orphanSess, null, attendanceState)}
+                      </div>
+                    );
+                  })}
               </div>
 
               {/* SECTION TUGAS */}
@@ -878,6 +1097,23 @@ export default function KalenderKelas({ studentId, student = null }) {
             </div>
 
           </div>
+        </div>
+      )}
+
+      {/* NOTIFIKASI TOAST KETIKA MATA KULIAH BELUM DIMULAI */}
+      {attendanceNotice && (
+        <div className="fixed bottom-5 right-5 left-5 sm:left-auto sm:max-w-sm z-[70] bg-yellow-300 text-black border-4 border-black p-3.5 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] flex items-start gap-2.5">
+          <Clock size={18} strokeWidth={3} className="shrink-0 mt-0.5" />
+          <div className="flex-1 text-xs font-black uppercase leading-snug">
+            {attendanceNotice}
+          </div>
+          <button
+            type="button"
+            onClick={() => setAttendanceNotice('')}
+            className="bg-black text-white p-1 border border-black hover:bg-gray-800 shrink-0"
+          >
+            <X size={12} strokeWidth={3} />
+          </button>
         </div>
       )}
 
