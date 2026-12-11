@@ -378,13 +378,13 @@ export default function KalenderKelas({ studentId, student = null }) {
       case 'Izin':
         return {
           label: 'IZIN',
-          shortLabel: '📝 IZIN',
+          shortLabel: 'IZIN',
           className: 'bg-yellow-300 text-black'
         };
       case 'Sakit':
         return {
           label: 'SAKIT',
-          shortLabel: '🤒 SAKIT',
+          shortLabel: 'SAKIT',
           className: 'bg-orange-300 text-black'
         };
       default:
