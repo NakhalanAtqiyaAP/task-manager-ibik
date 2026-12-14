@@ -128,7 +128,7 @@ export default function ManajemenDosen({ userRole, onLecturersUpdated }) {
         .update(payload)
         .eq('id', formData.id);
       if (error) {
-        alert(`Gagal memperbarui data dosen: ${error.message}`);
+        alert(`Gagal memperbarui data: ${error.message}`);
         return;
       }
     } else {
