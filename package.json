@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "tauri": "tauri",
     "preview": "vite preview"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.103.0",
+    "@tauri-apps/api": "^2.13.0",
     "canvas-confetti": "^1.9.4",
     "framer-motion": "^12.38.0",
     "jspdf": "^4.2.1",
@@ -26,6 +28,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.4",
     "@tailwindcss/postcss": "^4.2.2",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
