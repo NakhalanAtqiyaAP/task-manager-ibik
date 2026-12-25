@@ -92,6 +92,6 @@ Sistem mencatat tugas pada tabel `student_tasks`, mengirim pengingat adaptif ter
 
 ## Pengembang
 
-Dikembangkan dan dikelola secara mandiri oleh **Nakhalan Atqiya Arifin Putra** ([@minecraft-linux](https://github.com/minecraft-linux)) untuk kebutuhan manajemen akademik kelas **TI-25-KA**, Institut Bisnis dan Informatika Kesatuan (IBI Kesatuan).
+Dikembangkan dan dikelola secara mandiri oleh **Nakhalan Atqiya Arifin Putra**,Mahasiswa Institut Bisnis dan Informatika Kesatuan (IBI Kesatuan).
 
 Proyek ini ditujukan untuk penggunaan internal kelas TI-25-KA. Silakan ajukan *Issue* atau *Pull Request* apabila menemukan kendala teknis atau memiliki usulan perbaikan.
